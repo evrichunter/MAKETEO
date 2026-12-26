@@ -12,10 +12,17 @@ Channel strip vocal todo en uno para grabar y maquetear. VST3, Windows 64 bits, 
 
 ## Grabar en cuatro pasos
 
-1. Poné MAKETEO en el canal del mixer donde entra el micrófono. Si la voz sale de un solo lado, cambiá **Stereo** por **Left** o **Right**.
-2. Tocá **CALIBRAR MIC** y cantá cinco segundos a tu volumen normal. Ajusta la entrada para que compresores, rider y de-esser trabajen en su punto.
+1. Poné MAKETEO en el canal del mixer donde entra el micrófono. Si la voz sale de un solo lado, abrí **ENTRADA** y cambiá **Stereo** por **Left** o **Right**.
+2. Tocá **CALIBRAR** y cantá cinco segundos a tu volumen normal. Ajusta la entrada para que compresores, rider y de-esser trabajen en su punto.
 3. Elegí **tono y escala** del tema en el Autotune.
 4. Elegí un preset. No cambia tu tono ni tu calibración.
+
+## La pantalla
+
+- **Arriba**, tu cadena principal en orden. El punto prende o apaga el módulo; el nombre lo abre.
+- **En el centro**, el módulo abierto con sus controles esenciales. **MÁS CONTROLES** muestra todos.
+- **Abajo**, los seis paralelos: una perilla de mezcla cada uno. Clic en la tarjeta para abrirlo.
+- **A los costados**, nivel de entrada y de salida. El nombre del preset abre la lista y permite guardar.
 
 ## Latencia
 
@@ -46,7 +53,7 @@ Con MIX en 0 % la voz principal es idéntica bit a bit. Brightness y Tube llevan
 
 | Archivo | Contenido |
 |---|---|
-| `Source/Params.h` | Tabla única de los 213 parámetros. De ahí salen DSP, automatización, interfaz y documentación |
+| `Source/Params.h` | Tabla única de los 220 parámetros. De ahí salen DSP, automatización, interfaz y documentación |
 | `Source/DSP/Pitch.h` | Detector de afinación y desplazador sincronizado al período |
 | `Source/DSP/Autotune.h` | Elección de nota, retune, humanize, flex, vibrato y formantes |
 | `Source/DSP/Dynamics.h` | Gate, rider, de-essers, 1176, LA-2A, New York, safety |

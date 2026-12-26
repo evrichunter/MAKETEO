@@ -25,6 +25,10 @@ juce_add_plugin(Maketeo
     VST3_CATEGORIES Fx
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
+if(MSVC)
+    add_compile_options(/utf-8) # interface texts are UTF-8 literals
+endif()
+
 juce_add_binary_data(MaketeoAssets SOURCES
     Assets/Fonts/ChakraPetch-SemiBold.ttf
     Assets/Fonts/ChakraPetch-BoldItalic.ttf

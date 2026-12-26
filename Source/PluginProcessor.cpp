@@ -13,7 +13,7 @@ juce::String formatValue (const mk::ParamSpec& s, float v)
     const juce::String u (s.unit);
     if (u == "%") return juce::String (juce::roundToInt (v * 100.0f)) + " %";
     if (u == "dB") return juce::String (v, 1) + " dB";
-    if (u == "Hz") return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
+    if (u == "Hz") return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : (v < 10.0f ? juce::String (v, 1) : juce::String (juce::roundToInt (v))) + " Hz";
     if (u == "ms") return (v < 10.0f ? juce::String (v, 2) : juce::String (juce::roundToInt (v))) + " ms";
     if (u == "s") return juce::String (v, 2) + " s";
     if (u == "st") return juce::String (v, 2) + " st";

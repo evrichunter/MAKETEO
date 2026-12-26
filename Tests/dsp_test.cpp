@@ -219,12 +219,19 @@ static void tTone()
 static void tFx()
 {
     const double fs = 48000;
-    for (int a = 0; a < 4; ++a)
+    for (int a = 0; a < 8; ++a)
     {
-        Rig g; g.set ("rvb_on", 1).set ("rvb_mix", 1).set ("rvb_algo", a).set ("rvb_decay", 2).set ("rvb_damp", 0).set ("rvb_pre", 0).apply(); auto l = noise ((int) (4 * fs), 0.2f); for (size_t i = 24000; i < l.size(); ++i) l[i] = 0; auto r = l; const auto x = l; g.run (l, &r);
+        Rig g; g.set ("rvb_on", 1).set ("rvb_mix", 1).set ("rvb_algo", a).set ("rvb_decay", 2).set ("rvb_hishelf", 0).set ("rvb_bassmult", 1).set ("rvb_pre", 0).apply(); auto l = noise ((int) (4 * fs), 0.2f); for (size_t i = 24000; i < l.size(); ++i) l[i] = 0; auto r = l; const auto x = l; g.run (l, &r);
         const double e1 = linToDb (rms (l, 28800, 38400)), e2 = linToDb (rms (l, 76800, 86400)), rt = 60.0 / ((e1 - e2) / 1.0); double c = 0, p = 0, q = 0; for (size_t i = 30000; i < 90000; ++i) { c += l[i] * r[i]; p += l[i] * l[i]; q += r[i] * r[i]; }
         CHECK (rt > 1.4 && rt < 2.6 && std::fabs (c / std::sqrt (p * q)) < 0.3, "reverb %d: RT60 %.2f s for 2.0 s asked, L/R correlation %.2f", a, rt, c / std::sqrt (p * q));
         auto s = sing (fs, 2.5, [] (double) { return 200.0; }), d = s; auto rr = s.x; g.e->reset(); g.run (s.x, &rr); Vec wet = s.x; for (size_t i = 0; i < wet.size(); ++i) wet[i] -= d.x[i]; const double lv = linToDb (rms (wet, 72000) / rms (d.x, 72000)); CHECK (std::fabs (lv) < 5, "   return level at 100 %%: %+.1f dB versus the voice", lv);
+    }
+    { // each tail control must do what its name says
+        auto tail = [&] (const char* id, double v, double f, size_t from, size_t to) { Rig g; g.set ("rvb_on", 1).set ("rvb_mix", 1).set ("rvb_algo", 2).set ("rvb_decay", 2).set ("rvb_pre", 0).set ("rvb_lc", 20).set ("rvb_mod", 0).set (id, v).apply(); auto l = noise (72000, 0.2f); for (size_t i = 9600; i < l.size(); ++i) l[i] = 0; g.run (l); Biquad b; const auto c = filt::bandpass (fs, f, 1.0); double e = 0; for (size_t i = 0; i < to; ++i) { const double y = b.process (l[i], c); if (i >= from) e += y * y; } return 10 * std::log10 (e + 1e-20); };
+        const double b1 = tail ("rvb_bassmult", 2, 150, 48000, 72000) - tail ("rvb_bassmult", 0.5, 150, 48000, 72000), h1 = tail ("rvb_hishelf", 0, 9000, 30000, 48000) - tail ("rvb_hishelf", -18, 9000, 30000, 48000);
+        CHECK (b1 > 6 && h1 > 6, "reverb Bass Mult and High Shelf shape the tail: %+.0f dB of bass, %+.0f dB of treble", b1, h1);
+        auto rise = [&] (double v) { Rig g; g.set ("rvb_on", 1).set ("rvb_mix", 1).set ("rvb_algo", 2).set ("rvb_pre", 0).set ("rvb_attack", v).apply(); Vec l (24000, 0.f); l[0] = 0.9f; g.run (l); l[0] = 0; double t = 0, h = 0; for (float x : l) t += x * x; size_t i = 0; while (h < 0.3 * t) { h += l[i] * l[i]; ++i; } return i / 48.0; };
+        CHECK (rise (1) > rise (0) + 10, "reverb Attack: 30 %% of the energy arrives at %.0f ms (0 %%) or %.0f ms (100 %%)", rise (0), rise (1));
     }
     { Rig g; g.set ("dly_on", 1).set ("dly_mix", 1).set ("dly_sync", 1).set ("dly_div", 1).set ("dly_pp", 0).set ("dly_mod", 0).set ("dly_analog", 0).set ("dly_fb", 0.5); g.e->setTempo (100); g.apply(); Vec l (96000, 0.f); l[100] = 0.8f; auto r = l; g.run (l, &r); size_t b = 1000; for (size_t i = 1000; i < 40000; ++i) if (std::fabs (l[i]) > std::fabs (l[b])) b = i; CHECK (std::abs ((int) b - 100 - 28800) < 12, "delay 1/4 at 100 BPM: %.1f ms (600.0 expected)", (b - 100) / 48.0); }
     { auto s = sing (fs, 1.5, [] (double) { return 210.0; }); Rig g; g.set ("dbl_on", 1).set ("dbl_mix", 1).apply(); auto l = s.x, r = s.x; g.run (l, &r); double c = 0, p = 0, q = 0, mo = 0, dr = 0; for (size_t i = 24000; i < l.size(); ++i) { const double a = l[i] - s.x[i], b = r[i] - s.x[i]; c += a * b; p += a * a; q += b * b; mo += std::pow (0.5 * (l[i] + r[i]), 2); dr += s.x[i] * s.x[i]; }

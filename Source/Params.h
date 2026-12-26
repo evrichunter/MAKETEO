@@ -163,16 +163,22 @@ struct ParamSpec
     F_(MG_OUT,"mg_out","Output",-12.0f,12.0f,0.0f,M_LIN,"dB",G_MG,1) \
     B_(RVB_ON,"rvb_on","On",0,G_RVB,1) \
     F_(RVB_MIX,"rvb_mix","Mix",0.0f,1.0f,0.25f,M_LIN,"%",G_RVB,1) \
-    C_(RVB_ALGO,"rvb_algo","Algorithm","Room|Plate|Hall|Chamber",1,G_RVB,1) \
-    C_(RVB_CMODE,"rvb_cmode","Color Mode","Neutral|Dark|Bright|Vintage",0,G_RVB,0) \
+    C_(RVB_ALGO,"rvb_algo","Mode","Room|Plate|Hall|Chamber|Bright Hall|Ambience|Sanctuary|Smooth Plate",1,G_RVB,1) \
+    C_(RVB_ERA,"rvb_era","Color","1970s|1980s|Now",1,G_RVB,1) \
     F_(RVB_DECAY,"rvb_decay","Decay",0.2f,10.0f,1.8f,M_LOG,"s",G_RVB,1) \
     F_(RVB_PRE,"rvb_pre","Pre-Delay",0.0f,250.0f,20.0f,M_LIN,"ms",G_RVB,1) \
     F_(RVB_SIZE,"rvb_size","Size",0.5f,2.0f,1.0f,M_LOG,"x",G_RVB,0) \
-    F_(RVB_DAMP,"rvb_damp","Damping",0.0f,1.0f,0.5f,M_LIN,"%",G_RVB,1) \
+    F_(RVB_ATTACK,"rvb_attack","Attack",0.0f,1.0f,0.2f,M_LIN,"%",G_RVB,0) \
+    F_(RVB_HIFREQ,"rvb_hifreq","High Freq",1000.0f,16000.0f,5000.0f,M_LOG,"Hz",G_RVB,0) \
+    F_(RVB_HISHELF,"rvb_hishelf","High Shelf",-24.0f,0.0f,-6.0f,M_LIN,"dB",G_RVB,0) \
+    F_(RVB_BASSFREQ,"rvb_bassfreq","Bass Freq",100.0f,2000.0f,300.0f,M_LOG,"Hz",G_RVB,0) \
+    F_(RVB_BASSMULT,"rvb_bassmult","Bass Mult",0.25f,4.0f,0.9f,M_LOG,"x",G_RVB,0) \
+    F_(RVB_EDIFF,"rvb_ediff","Early Diffusion",0.0f,1.0f,1.0f,M_LIN,"%",G_RVB,0) \
+    F_(RVB_LDIFF,"rvb_ldiff","Late Diffusion",0.0f,1.0f,1.0f,M_LIN,"%",G_RVB,0) \
+    F_(RVB_MRATE,"rvb_mrate","Mod Rate",0.1f,5.0f,0.7f,M_LOG,"Hz",G_RVB,0) \
+    F_(RVB_MOD,"rvb_mod","Mod Depth",0.0f,1.0f,0.3f,M_LIN,"%",G_RVB,0) \
     F_(RVB_HC,"rvb_hc","High Cut",1000.0f,20000.0f,12000.0f,M_LOG,"Hz",G_RVB,0) \
     F_(RVB_LC,"rvb_lc","Low Cut",20.0f,1000.0f,120.0f,M_LOG,"Hz",G_RVB,0) \
-    F_(RVB_COLOR,"rvb_color","Color",-1.0f,1.0f,0.0f,M_LIN,"",G_RVB,0) \
-    F_(RVB_MOD,"rvb_mod","Modulation",0.0f,1.0f,0.3f,M_LIN,"%",G_RVB,0) \
     F_(RVB_WIDTH,"rvb_width","Width",0.0f,2.0f,1.0f,M_LIN,"%",G_RVB,0) \
     F_(RVB_OUT,"rvb_out","Output",-24.0f,12.0f,0.0f,M_LIN,"dB",G_RVB,0) \
     B_(DLY_ON,"dly_on","On",0,G_DLY,1) \
@@ -187,6 +193,7 @@ struct ParamSpec
     F_(DLY_HP,"dly_hp","High Pass",20.0f,2000.0f,150.0f,M_LOG,"Hz",G_DLY,0) \
     F_(DLY_LP,"dly_lp","Low Pass",1000.0f,20000.0f,6000.0f,M_LOG,"Hz",G_DLY,0) \
     F_(DLY_MOD,"dly_mod","Modulation",0.0f,1.0f,0.2f,M_LIN,"%",G_DLY,0) \
+    F_(DLY_MRATE,"dly_mrate","Mod Rate",0.1f,5.0f,0.5f,M_LOG,"Hz",G_DLY,0) \
     F_(DLY_WIDTH,"dly_width","Stereo Width",0.0f,2.0f,1.0f,M_LIN,"%",G_DLY,0) \
     F_(DLY_OUT,"dly_out","Output",-24.0f,12.0f,0.0f,M_LIN,"dB",G_DLY,0) \
     B_(NY_ON,"ny_on","On",0,G_NY,1) \

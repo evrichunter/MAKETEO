@@ -1,6 +1,6 @@
 # MAKETEO: referencia de parámetros
 
-Generado con `mk_dsp_test --docs`. Los 213 parámetros se pueden automatizar desde el DAW. Los porcentajes se guardan como 0..1.
+Generado con `mk_dsp_test --docs`. Los 220 parámetros se pueden automatizar desde el DAW. Los porcentajes se guardan como 0..1.
 
 ## Entrada / Salida
 
@@ -222,16 +222,22 @@ Generado con `mk_dsp_test --docs`. Los 213 parámetros se pueden automatizar des
 |---|---|---|---|---|
 | `rvb_on` | On | off / on | off |  |
 | `rvb_mix` | Mix | 0 .. 1 | 0.25 | % |
-| `rvb_algo` | Algorithm | Room, Plate, Hall, Chamber | Plate |  |
-| `rvb_cmode` | Color Mode | Neutral, Dark, Bright, Vintage | Neutral |  |
+| `rvb_algo` | Mode | Room, Plate, Hall, Chamber, Bright Hall, Ambience, Sanctuary, Smooth Plate | Plate |  |
+| `rvb_era` | Color | 1970s, 1980s, Now | 1980s |  |
 | `rvb_decay` | Decay | 0.2 .. 10 (log) | 1.8 | s |
 | `rvb_pre` | Pre-Delay | 0 .. 250 | 20 | ms |
 | `rvb_size` | Size | 0.5 .. 2 (log) | 1 | x |
-| `rvb_damp` | Damping | 0 .. 1 | 0.5 | % |
+| `rvb_attack` | Attack | 0 .. 1 | 0.2 | % |
+| `rvb_hifreq` | High Freq | 1000 .. 16000 (log) | 5000 | Hz |
+| `rvb_hishelf` | High Shelf | -24 .. 0 | -6 | dB |
+| `rvb_bassfreq` | Bass Freq | 100 .. 2000 (log) | 300 | Hz |
+| `rvb_bassmult` | Bass Mult | 0.25 .. 4 (log) | 0.9 | x |
+| `rvb_ediff` | Early Diffusion | 0 .. 1 | 1 | % |
+| `rvb_ldiff` | Late Diffusion | 0 .. 1 | 1 | % |
+| `rvb_mrate` | Mod Rate | 0.1 .. 5 (log) | 0.7 | Hz |
+| `rvb_mod` | Mod Depth | 0 .. 1 | 0.3 | % |
 | `rvb_hc` | High Cut | 1000 .. 20000 (log) | 12000 | Hz |
 | `rvb_lc` | Low Cut | 20 .. 1000 (log) | 120 | Hz |
-| `rvb_color` | Color | -1 .. 1 | 0 |  |
-| `rvb_mod` | Modulation | 0 .. 1 | 0.3 | % |
 | `rvb_width` | Width | 0 .. 2 | 1 | % |
 | `rvb_out` | Output | -24 .. 12 | 0 | dB |
 
@@ -251,6 +257,7 @@ Generado con `mk_dsp_test --docs`. Los 213 parámetros se pueden automatizar des
 | `dly_hp` | High Pass | 20 .. 2000 (log) | 150 | Hz |
 | `dly_lp` | Low Pass | 1000 .. 20000 (log) | 6000 | Hz |
 | `dly_mod` | Modulation | 0 .. 1 | 0.2 | % |
+| `dly_mrate` | Mod Rate | 0.1 .. 5 (log) | 0.5 | Hz |
 | `dly_width` | Stereo Width | 0 .. 2 | 1 | % |
 | `dly_out` | Output | -24 .. 12 | 0 | dB |
 

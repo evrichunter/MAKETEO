@@ -26,8 +26,13 @@ int main (int argc, char** argv)
     if (argc > 1)
     {
         const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]); dir.createDirectory(); p->loadFactoryPreset (2); set ("at_scale", 2); set ("at_key", 9); p->setRateAndBufferSizeDetails (48000, 256); p->prepareToPlay (48000, 256); std::unique_ptr<juce::AudioProcessorEditor> e (p->createEditor()); auto* ed = dynamic_cast<MaketeoEditor*> (e.get()); e->setSize (MaketeoEditor::kW, MaketeoEditor::kH); e->setVisible (true);
-        for (int i = 0; i < 15; ++i) { ed->selectModule (i); for (int k = 0; k < 14; ++k) { feed (*p, 0.033, 0.2f, 256); ed->refresh(); } auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f); auto f = dir.getChildFile ("ui_" + juce::String (i).paddedLeft ('0', 2) + ".png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os); }
-        check (dir.getNumberOfChildFiles (juce::File::findFiles, "ui_*.png") == 15, "15 module panels rendered"); e.reset();
+        int shots = 0;
+        for (int i = 0; i < MaketeoEditor::numModules(); ++i) for (int all = 0; all <= (MaketeoEditor::hasMoreControls (i) ? 1 : 0); ++all)
+        {
+            ed->selectModule (i, all == 1); for (int k = 0; k < 14; ++k) { feed (*p, 0.033, 0.2f, 256); ed->refresh(); }
+            auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f); auto f = dir.getChildFile ("ui_" + juce::String (i).paddedLeft ('0', 2) + (all ? "_all" : "") + ".png"); f.deleteFile(); juce::FileOutputStream os (f); if (juce::PNGImageFormat().writeImageToStream (img, os)) ++shots;
+        }
+        check (shots >= 16, "every module panel rendered, simple and complete"); e.reset();
     }
     std::cout << (fails ? "FAILED" : "OK") << std::endl; return fails;
 }

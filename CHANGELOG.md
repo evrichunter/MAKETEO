@@ -16,7 +16,9 @@ Reescritura del motor de sonido y de la interfaz. Los proyectos y presets de 1.x
 **Nuevo**
 - Calibrar Mic, canal de entrada (para micrófonos que salen de un solo lado), Gate y Safety de salida.
 - EQ que respeta la curva analógica hasta 20 kHz, reverb más densa, doubler que sigue la nota.
-- Interfaz en una sola pantalla: cabecera, nueve módulos con panel de detalle y seis paralelos.
+- Interfaz minimalista en una sola pantalla: la cadena como línea de señal, un módulo a la vez con lo esencial y seis paralelos con una perilla cada uno.
+- Reverb con 8 modos, 3 colores y controles separados de ataque, difusión, graves, agudos y modulación. Reemplazan a Damping, Color y Color Mode.
+- Delay con velocidad de modulación.
 - Un coeficiente solo se recalcula si su perilla se mueve.
 
 ## 1.1

@@ -28,10 +28,10 @@ public:
         auto r = getLocalBounds().toFloat(); well (g, r); juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (r.toNearestInt().reduced (2)); const float W = r.getWidth();
         if (! mini)
         {
-            g.setFont (body (12)); for (float f : { 20.f, 50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f, 20000.f }) { const float x = xOf (f); g.setColour (juce::Colours::white.withAlpha (0.05f)); g.fillRect (x, 0.0f, 1.0f, r.getHeight()); g.setColour (dim.withAlpha (0.8f)); g.drawText (f >= 1000 ? String ((int) f / 1000) + "k" : String ((int) f), Rectangle<float> (x + 3, r.getHeight() - 16, 30, 14), juce::Justification::left); }
-            for (int db : { -18, -12, -6, 0, 6, 12, 18 }) { const float y = yOf ((float) db); g.setColour (juce::Colours::white.withAlpha (db == 0 ? 0.14f : 0.05f)); g.fillRect (0.0f, y, W, 1.0f); g.setColour (dim.withAlpha (0.8f)); g.drawText ((db > 0 ? "+" : "") + String (db), Rectangle<float> (4, y - 13, 26, 13), juce::Justification::left); }
+            g.setFont (body (12)); for (float f : { 50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f }) { const float x = xOf (f); g.setColour (juce::Colours::white.withAlpha (0.05f)); g.fillRect (x, 0.0f, 1.0f, r.getHeight()); g.setColour (dim.withAlpha (0.8f)); g.drawText (f >= 1000 ? String ((int) f / 1000) + "k" : String ((int) f), Rectangle<float> (x + 3, r.getHeight() - 16, 30, 14), juce::Justification::left); }
+            for (int db : { -12, 0, 12 }) { const float y = yOf ((float) db); g.setColour (juce::Colours::white.withAlpha (db == 0 ? 0.14f : 0.05f)); g.fillRect (0.0f, y, W, 1.0f); g.setColour (dim.withAlpha (0.8f)); g.drawText ((db > 0 ? "+" : "") + String (db), Rectangle<float> (4, y - 13, 26, 13), juce::Justification::left); }
             juce::Path s; s.startNewSubPath (0, r.getHeight()); for (int k = 0; k < kBins; ++k) s.lineTo (W * ((float) k + 0.5f) / kBins, juce::jmap (juce::jlimit (-84.0f, -6.0f, spec[k]), -84.0f, -6.0f, r.getHeight(), 8.0f)); s.lineTo (W, r.getHeight()); s.closeSubPath();
-            g.setGradientFill (juce::ColourGradient::vertical (blue.withAlpha (0.34f), 0, blue.withAlpha (0.03f), r.getHeight())); g.fillPath (s);
+            g.setGradientFill (juce::ColourGradient::vertical (silver.withAlpha (0.16f), 0, silver.withAlpha (0.01f), r.getHeight())); g.fillPath (s);
         }
         else { g.setColour (juce::Colours::white.withAlpha (0.1f)); g.fillRect (0.0f, yOf (0), W, 1.0f); }
         double fs = proc.getSampleRate(); if (fs < 8000) fs = 48000; mk::Coef c[8]; bool on[8]; const bool act = value (proc, "eq_byp") < 0.5f;
@@ -39,7 +39,7 @@ public:
         juce::Path p; for (float x = 0; x <= W; x += mini ? 2.0f : 1.5f) { double db = 0; for (int b = 0; b < 8; ++b) if (on[b]) db += mk::filt::magDb (c[b], fs, juce::jmin (freqAt (x / W), (float) fs * 0.49f)); const float y = yOf ((float) juce::jlimit (-40.0, 40.0, db)); if (x == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
         juce::Path fill (p); fill.lineTo (W, yOf (0)); fill.lineTo (0, yOf (0)); fill.closeSubPath(); const Colour k = act ? violet : dim; g.setColour (k.withAlpha (0.13f)); g.fillPath (fill); g.setColour (k.withAlpha (0.25f)); g.strokePath (p, juce::PathStrokeType (5)); g.setColour (k.brighter (0.25f)); g.strokePath (p, juce::PathStrokeType (mini ? 1.6f : 2.0f));
         if (! mini) for (int b = 0; b < 8; ++b)
-        { const auto q = node (b); const float d = b == selected ? 11.0f : 9.0f; if (b == selected) { g.setColour (gold.withAlpha (0.25f)); g.fillEllipse (Rectangle<float> (32, 32).withCentre (q)); } g.setColour (on[b] ? (b == selected ? gold : silver) : Colour (0xff3a3f47)); g.fillEllipse (Rectangle<float> (2 * d, 2 * d).withCentre (q)); g.setColour (black); g.setFont (bold (15)); g.drawText (String (b + 1), Rectangle<float> (2 * d, 2 * d).withCentre (q), juce::Justification::centred); }
+        { const auto q = node (b); const float d = b == selected ? 11.0f : 9.0f; if (b == selected) { g.setColour (violet.withAlpha (0.35f)); g.fillEllipse (Rectangle<float> (34, 34).withCentre (q)); } g.setColour (on[b] ? (b == selected ? juce::Colours::white : violet.brighter (0.3f)) : Colour (0xff3a3f47)); g.fillEllipse (Rectangle<float> (2 * d, 2 * d).withCentre (q)); g.setColour (black); g.setFont (bold (15)); g.drawText (String (b + 1), Rectangle<float> (2 * d, 2 * d).withCentre (q), juce::Justification::centred); }
     }
     void mouseDown (const juce::MouseEvent& e) override { drag = hit (e.position); if (drag >= 0) { selected = drag; if (onSelect) onSelect (drag); proc.undo.beginNewTransaction(); par (drag, 2)->beginChangeGesture(); par (drag, 3)->beginChangeGesture(); } }
     void mouseDrag (const juce::MouseEvent& e) override
@@ -61,7 +61,7 @@ private:
     float range() const { return mini ? 15.0f : 25.0f; }
     float yOf (float db) const { return (float) getHeight() * (0.5f - db / (2 * range())); }
     float dbAt (float y) const { return (0.5f - y / (float) getHeight()) * 2 * range(); }
-    juce::Point<float> node (int b) const { return { juce::jlimit (12.0f, (float) getWidth() - 12, xOf (v (b, 2))), juce::jlimit (12.0f, (float) getHeight() - 12, yOf (v (b, 1) < 2.5f ? v (b, 3) : 0.0f)) }; }
+    juce::Point<float> node (int b) const { return { juce::jlimit (16.0f, (float) getWidth() - 16, xOf (v (b, 2))), juce::jlimit (12.0f, (float) getHeight() - 12, yOf (v (b, 1) < 2.5f ? v (b, 3) : 0.0f)) }; }
     int hit (juce::Point<float> p) const { int b = -1; float d = 18; for (int i = 0; i < 8; ++i) { const float k = node (i).getDistanceFrom (p) - (i == selected ? 4.0f : 0.0f); if (k < d) { d = k; b = i; } } return b; }
     MaketeoProcessor& proc; bool mini; int drag = -1; float hash = -1; juce::dsp::FFT fft { kOrder }; std::vector<float> buf = std::vector<float> ((size_t) kN * 2); float spec[kBins];
 };
@@ -81,9 +81,9 @@ public:
         auto r = getLocalBounds().toFloat(); well (g, r); const bool on = value (proc, "at_byp") < 0.5f; const bool good = show && std::abs (cents) < 12; const Colour c = ! on ? dim : good ? green : violet.brighter (0.2f);
         auto scale = r.removeFromBottom (mini ? 18.0f : 44.0f).reduced (mini ? 10.0f : 24.0f, 0); g.setColour (show ? c : dim.withAlpha (0.6f)); g.setFont (head (r.getHeight() * (mini ? 0.82f : 0.72f)));
         g.drawText (show && note > 0 ? noteName (note, ! mini) : on ? String ("-") : String ("OFF"), r.translated (0, 2), juce::Justification::centred);
-        if (! mini && show) { g.setFont (bold (20)); g.setColour (silver); g.drawText ((cents >= 0 ? "+" : "") + String (juce::roundToInt (cents)) + " ct", r.reduced (14, 10), juce::Justification::topRight); g.drawText (T ("entr\xc3\xb3"), r.reduced (14, 32), juce::Justification::topRight); }
+        if (! mini && show) { g.setFont (bold (20)); g.setColour (silver); g.drawText ((cents >= 0 ? "+" : "") + String (juce::roundToInt (cents)) + " ct", r.reduced (14, 10), juce::Justification::topRight); g.drawText (T ("entrada"), r.reduced (14, 32), juce::Justification::topRight); }
         const float cx = scale.getCentreX(), w = scale.getWidth() * 0.5f, y = scale.getY() + (mini ? 5.0f : 12.0f);
-        for (int i = -10; i <= 10; ++i) { if (mini && (i & 1)) continue; const float h = i == 0 ? 10.0f : i % 5 == 0 ? 8.0f : 4.5f; g.setColour (i == 0 ? gold : dim.withAlpha (0.55f)); g.fillRect (cx + w * (float) i / 10.0f - 0.6f, y - h * 0.5f, 1.2f, h); }
+        for (int i = -10; i <= 10; ++i) { if (mini && (i & 1)) continue; const float h = i == 0 ? 10.0f : i % 5 == 0 ? 8.0f : 4.5f; g.setColour (i == 0 ? silver : dim.withAlpha (0.55f)); g.fillRect (cx + w * (float) i / 10.0f - 0.6f, y - h * 0.5f, 1.2f, h); }
         if (show) { const float x = cx + w * juce::jlimit (-1.0f, 1.0f, cents / 50.0f); g.setColour (c.withAlpha (0.35f)); g.fillRoundedRectangle (x - 4, y - 7, 8, 14, 3); g.setColour (c); g.fillRoundedRectangle (x - 1.5f, y - 7, 3, 14, 1.5f); }
         if (! mini) { g.setFont (body (13)); g.setColour (dim); g.drawText ("-50", scale.withTop (y + 9), juce::Justification::topLeft); g.drawText ("0", scale.withTop (y + 9), juce::Justification::centredTop); g.drawText ("+50", scale.withTop (y + 9), juce::Justification::topRight); }
     }
