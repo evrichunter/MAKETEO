@@ -65,6 +65,8 @@ MaketeoProcessor::MaketeoProcessor()
       apvts (*this, &undo, "MAKETEO", createLayout())
 {
     for (int i = 0; i < mk::kNumParams; ++i) raw[i] = apvts.getRawParameterValue (mk::paramSpecs()[i].id);
+    loadFactoryPreset (0); // a new instance opens on DEFAULT, ready to record
+    undo.clearUndoHistory();
 }
 
 bool MaketeoProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -80,8 +82,7 @@ void MaketeoProcessor::prepareToPlay (double sampleRate, int)
     float v[mk::kNumParams];
     for (int i = 0; i < mk::kNumParams; ++i) v[i] = raw[i]->load();
     engine.setParams (v, true);
-    reportedLatency = engine.latencySamples();
-    setLatencySamples (reportedLatency);
+    setLatencySamples (0); // every module is causal, see README ("Latencia")
 }
 
 void MaketeoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -97,8 +98,12 @@ void MaketeoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         if (auto pos = ph->getPosition())
             if (auto bpm = pos->getBpm()) engine.setTempo (*bpm);
 
-    const int lat = engine.latencySamples();
-    if (lat != reportedLatency) { reportedLatency = lat; triggerAsyncUpdate(); } // host is told on the message thread
+    if (n == 0 || nCh == 0) return;
+    if (int st = calState.load (std::memory_order_relaxed); st != 0)
+    {
+        if (st == 3) { calSum = calN = 0.0; calPeak.store (0.f); if (calState.compare_exchange_strong (st, 1)) st = 1; } // a cancel in between wins
+        if (st == 1) calibrate (buffer, nCh, n);
+    }
 
     for (int c = 0; c < nCh; ++c) pushPeak (inPeak[c], buffer.getMagnitude (c, 0, n));
     engine.process (buffer.getArrayOfWritePointers(), nCh, n);
@@ -108,6 +113,27 @@ void MaketeoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const double dt = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
     const float load = (float) (dt / ((double) n / sr));
     cpuLoad.store (cpuLoad.load (std::memory_order_relaxed) * 0.9f + load * 0.1f, std::memory_order_relaxed);
+}
+
+// ---------------------------------------------------------------- mic calibration
+void MaketeoProcessor::startCalibration() { calSeconds.store (0.f); calState.store (3); }
+void MaketeoProcessor::calibrate (const juce::AudioBuffer<float>& b, int nCh, int n)
+{
+    // the loudest channel is the microphone; silence between phrases is ignored
+    float rms = 0.f, pk = 0.f;
+    for (int c = 0; c < nCh; ++c) { rms = juce::jmax (rms, b.getRMSLevel (c, 0, n)); pk = juce::jmax (pk, b.getMagnitude (c, 0, n)); }
+    if (rms < 0.0032f) return; // -50 dBFS
+    calSum += (double) rms * rms * n; calN += n;
+    calMean.store ((float) std::sqrt (calSum / calN)); calPeak.store (juce::jmax (calPeak.load(), pk)); calSeconds.store ((float) (calN / sr));
+    if (calN >= kCalSeconds * sr) { int one = 1; calState.compare_exchange_strong (one, 2); }
+}
+bool MaketeoProcessor::finishCalibrationIfReady (float& trimDb)
+{
+    if (calState.load() != 2) return false;
+    const float mean = juce::Decibels::gainToDecibels (calMean.load()), peak = juce::Decibels::gainToDecibels (calPeak.load());
+    trimDb = juce::jlimit (-24.0f, 24.0f, juce::jmin (-21.0f - mean, -6.0f - peak));
+    if (auto* p = apvts.getParameter ("in_trim")) { undo.beginNewTransaction ("Calibrar"); p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (trimDb)); p->endChangeGesture(); }
+    calState.store (0); return true;
 }
 
 void MaketeoProcessor::copyAnalyzer (float* dst, int n) const
@@ -147,6 +173,7 @@ void MaketeoProcessor::loadFactoryPreset (int index)
             if (juce::String (mk::paramSpecs()[i].id) == pr[index].values[k].id) values[i] = pr[index].values[k].value;
     undo.beginNewTransaction ("Preset");
     for (int i = 0; i < mk::kNumParams; ++i)
+        if (! mk::isSessionParam (i)) // the key of the song and the level of the mic survive a preset change
         if (auto* p = apvts.getParameter (mk::paramSpecs()[i].id))
         { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (values[i])); p->endChangeGesture(); }
     apvts.state.setProperty ("presetName", pr[index].name, nullptr);
@@ -174,7 +201,12 @@ void MaketeoProcessor::loadUserPreset (const juce::File& f)
         if (xml->hasTagName (apvts.state.getType()))
         { undo.beginNewTransaction ("Preset"); apvts.replaceState (juce::ValueTree::fromXml (*xml)); apvts.state.setProperty ("presetName", f.getFileNameWithoutExtension(), nullptr); finishPresetLoad(); }
 }
-void MaketeoProcessor::resetAllParameters() { loadFactoryPreset (0); }
+void MaketeoProcessor::resetAllParameters()
+{
+    loadFactoryPreset (0);
+    for (int i = 0; i < mk::kNumParams; ++i)
+        if (mk::isSessionParam (i)) if (auto* p = apvts.getParameter (mk::paramSpecs()[i].id)) p->setValueNotifyingHost (p->getDefaultValue());
+}
 
 juce::AudioProcessorEditor* MaketeoProcessor::createEditor() { return new MaketeoEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new MaketeoProcessor(); }

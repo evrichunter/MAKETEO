@@ -14,7 +14,7 @@ struct BandProc
     Ramp w;
     double wTarget = 0.0;
     bool wasActive = false;
-    void setTarget (double t) { wTarget = t; w.setTarget (t, kControlRate); }
+    void setTarget (double t) { wTarget = t; w.setTarget (t, 256); }
     bool active() const { return wTarget > 0.0 || w.cur > 0.0; }
     void reset() { bq[0].reset(); bq[1].reset(); }
     inline void process (double& l, double& r)
@@ -77,9 +77,9 @@ public:
     void reset() { for (auto& c : ch) c = Chan {}; }
     void update (double air, double presence, double softness, double brightness)
     {
-        cAir = filt::highShelfS (fs, 10000.0, 9.0 * air, 1.0 - 0.65 * softness);
-        cPres = filt::peaking (fs, 3200.0, 0.9, 5.0 * presence);
-        cBr = filt::highShelfS (fs, 5000.0, 6.0 * brightness, 0.6);
+        cAir = filt::highShelfM (fs, 10000.0, 9.0 * air, 0.7 - 0.3 * softness);
+        cPres = filt::peakM (fs, 3200.0, 0.9, 5.0 * presence);
+        cBr = filt::highShelfM (fs, 5000.0, 6.0 * brightness, 0.5);
         cSib = filt::highpass (fs, 5500.0, 0.7071);
     }
     inline void process (double& l, double& r) { l = one (ch[0], l); r = one (ch[1], r); }
@@ -133,10 +133,10 @@ public:
     void reset() { for (int i = 0; i < 2; ++i) { prox[i].reset(); body[i].reset(); pres[i].reset(); top[i].reset(); sat[i].reset(); dc[i].reset(); } }
     void update (const double* P)
     {
-        cProx = filt::lowShelfQ (fs, 150.0, 5.0 * P[U47_PROX], 0.6);
-        cBody = filt::peaking (fs, 240.0, 0.8, 3.0 * P[U47_BODY]);
-        cPres = filt::peaking (fs, 7000.0, 0.9, 4.0 * P[U47_PRES]);
-        cTop = filt::highShelfQ (fs, 14000.0, -1.5, 0.6); // gentle vintage top roll-off
+        cProx = filt::lowShelfM (fs, 150.0, 5.0 * P[U47_PROX], 0.6);
+        cBody = filt::peakM (fs, 240.0, 0.8, 3.0 * P[U47_BODY]);
+        cPres = filt::peakM (fs, 7000.0, 0.9, 4.0 * P[U47_PRES]);
+        cTop = filt::highShelfM (fs, 14000.0, -1.5, 0.6); // gentle vintage top roll-off
         color = P[U47_COLOR]; amt = P[U47_AMT];
     }
     inline void process (double& l, double& r) { l = one (0, l); r = one (1, r); }
@@ -211,9 +211,9 @@ public:
     {
         switch (type)
         {
-            case 0: return filt::peaking (fs, f, q, g);
-            case 1: return filt::lowShelfQ (fs, f, g, clampd (q, 0.3, 1.2));
-            case 2: return filt::highShelfQ (fs, f, g, clampd (q, 0.3, 1.2));
+            case 0: return filt::peakM (fs, f, q, g);
+            case 1: return filt::lowShelfM (fs, f, g, clampd (q, 0.3, 1.2));
+            case 2: return filt::highShelfM (fs, f, g, clampd (q, 0.3, 1.2));
             case 3: return filt::highpass (fs, f, q);
             case 4: return filt::lowpass (fs, f, q);
             default: return filt::notch (fs, f, q);
@@ -232,16 +232,16 @@ public:
     void reset() { for (auto* b : { &hf, &hmf, &lmf, &lf, &hpf, &lpf }) { b->reset(); b->w.snap (0); } hpA.z = hpB.z = 0; hpOn.snap (0); }
     void update (const double* P)
     {
-        hf.c = P[SSL_HF_BELL] > 0.5 ? filt::peaking (fs, P[SSL_HF_FREQ], 1.0, P[SSL_HF_GAIN]) : filt::highShelfQ (fs, P[SSL_HF_FREQ], P[SSL_HF_GAIN], 0.7);
-        hmf.c = filt::peaking (fs, P[SSL_HMF_FREQ], P[SSL_HMF_Q], P[SSL_HMF_GAIN]);
-        lmf.c = filt::peaking (fs, P[SSL_LMF_FREQ], P[SSL_LMF_Q], P[SSL_LMF_GAIN]);
-        lf.c = P[SSL_LF_BELL] > 0.5 ? filt::peaking (fs, P[SSL_LF_FREQ], 1.0, P[SSL_LF_GAIN]) : filt::lowShelfQ (fs, P[SSL_LF_FREQ], P[SSL_LF_GAIN], 0.7);
+        hf.c = P[SSL_HF_BELL] > 0.5 ? filt::peakM (fs, P[SSL_HF_FREQ], 1.0, P[SSL_HF_GAIN]) : filt::highShelfM (fs, P[SSL_HF_FREQ], P[SSL_HF_GAIN], 0.7);
+        hmf.c = filt::peakM (fs, P[SSL_HMF_FREQ], P[SSL_HMF_Q], P[SSL_HMF_GAIN]);
+        lmf.c = filt::peakM (fs, P[SSL_LMF_FREQ], P[SSL_LMF_Q], P[SSL_LMF_GAIN]);
+        lf.c = P[SSL_LF_BELL] > 0.5 ? filt::peakM (fs, P[SSL_LF_FREQ], 1.0, P[SSL_LF_GAIN]) : filt::lowShelfM (fs, P[SSL_LF_FREQ], P[SSL_LF_GAIN], 0.7);
         hpf.c = filt::highpass (fs, P[SSL_HPF_FREQ], 0.7071); lpf.c = filt::lowpass (fs, P[SSL_LPF_FREQ], 0.7071);
         hpCoef = OnePole::coefHz (P[SSL_HPF_FREQ], fs);
         auto on = [] (BandProc& b, double g) { b.setTarget (std::fabs (g) < 0.005 ? 0.0 : 1.0); };
         on (hf, P[SSL_HF_GAIN]); on (hmf, P[SSL_HMF_GAIN]); on (lmf, P[SSL_LMF_GAIN]); on (lf, P[SSL_LF_GAIN]);
         hpf.setTarget (P[SSL_HPF_ON] > 0.5 ? 1.0 : 0.0); lpf.setTarget (P[SSL_LPF_ON] > 0.5 ? 1.0 : 0.0);
-        hpOn.setTarget (P[SSL_HPF_ON] > 0.5 ? 1.0 : 0.0, kControlRate);
+        hpOn.setTarget (P[SSL_HPF_ON] > 0.5 ? 1.0 : 0.0, 256);
     }
     inline void process (double& l, double& r)
     {
@@ -266,10 +266,10 @@ public:
     {
         static const double af[5] = { 2500, 5000, 10000, 20000, 40000 };
         const double airCorner = af[(int) clampd (P[MG_AIRF], 0, 4)] * 0.5;
-        band[0].c = filt::lowShelfQ (fs, 30.0, P[MG_SUB], 0.5);
+        band[0].c = filt::lowShelfM (fs, 30.0, P[MG_SUB], 0.5);
         const double fq[5] = { 40, 160, 650, 2500, 5000 };
-        for (int i = 0; i < 5; ++i) band[1 + i].c = filt::peaking (fs, fq[i], 0.8, P[MG_40 + i]);
-        band[6].c = filt::highShelfQ (fs, airCorner, P[MG_AIR], 0.4);
+        for (int i = 0; i < 5; ++i) band[1 + i].c = filt::peakM (fs, fq[i], 0.8, P[MG_40 + i]);
+        band[6].c = filt::highShelfM (fs, airCorner, P[MG_AIR], 0.4);
         const int idx[7] = { MG_SUB, MG_40, MG_160, MG_650, MG_2K5, MG_5K, MG_AIR };
         for (int i = 0; i < 7; ++i) band[i].setTarget (std::fabs (P[idx[i]]) < 0.005 ? 0.0 : 1.0);
         gOut = dbToLin (P[MG_OUT]);
@@ -279,35 +279,41 @@ private:
     BandProc band[7]; double fs = 48000, gOut = 1;
 };
 
-// ================================================================== tube saturation (wet path)
+// ================================================================== tube saturation (wet path, loudness-matched to the dry voice)
 class TubeSat
 {
 public:
-    void prepare (double sr) { fs = sr; reset(); }
-    void reset() { for (int i = 0; i < 2; ++i) { sat[i].reset(); dc[i].reset(); ws[i].reset(); ts[i].reset(); tl[i].reset(); lp[i].z = 0; } }
+    void prepare (double sr) { fs = sr; aLoud = msToCoef (250.0, fs); reset(); }
+    void reset() { for (int i = 0; i < 2; ++i) { sat[i].reset(); dc[i].reset(); ws[i].reset(); ts[i].reset(); tl[i].reset(); lp[i].z = 0; } eIn = eOut = 0; }
     void update (const double* P)
     {
-        gDrive = dbToLin (18.0 * P[TB_DRIVE]); comp = 1.0 / std::pow (gDrive, 0.7);
+        gDrive = dbToLin (24.0 * P[TB_DRIVE]); comp = 1.0 / std::pow (gDrive, 0.6);
         const double ch = P[TB_CHAR];
-        d = 1.2 + 2.8 * ch; bias = 0.3 * (1.0 - ch) + 0.03; harm = P[TB_HARM];
-        cWarm = filt::lowShelfQ (fs, 180.0, 6.0 * P[TB_WARM], 0.6);
-        lpA = OnePole::coefHz (18000.0 - 10000.0 * P[TB_WARM], fs);
-        cTS = filt::highShelfQ (fs, 2000.0, 6.0 * P[TB_TONE], 0.5); cTL = filt::lowShelfQ (fs, 2000.0, -6.0 * P[TB_TONE], 0.5);
+        d = 1.0 + 1.6 * ch; bias = 0.45 * (1.0 - ch) + 0.04; harm = P[TB_HARM];
+        cWarm = filt::lowShelfM (fs, 180.0, 5.0 * P[TB_WARM], 0.6);
+        lpA = OnePole::coefHz (22000.0 - 12000.0 * P[TB_WARM], fs);
+        cTS = filt::highShelfM (fs, 2000.0, 5.0 * P[TB_TONE], 0.5); cTL = filt::lowShelfM (fs, 2000.0, -5.0 * P[TB_TONE], 0.5);
         gOut = dbToLin (P[TB_OUT]);
     }
-    inline void process (double l, double r, double& oL, double& oR) { oL = one (0, l); oR = one (1, r); }
+    inline void process (double l, double r, double& oL, double& oR)
+    {
+        oL = one (0, l); oR = one (1, r);
+        const double pi = l * l + r * r, po = oL * oL + oR * oR;
+        eIn = pi + (eIn - pi) * aLoud; eOut = po + (eOut - po) * aLoud;
+        const double g = clampd (std::sqrt ((eIn + 1.0e-7) / (eOut + 1.0e-7)), 0.1, 3.0) * gOut; // more drive = more harmonics, not more level
+        oL *= g; oR *= g;
+    }
 private:
     inline double one (int c, double x)
     {
         const double pre = x * gDrive;
         double s = dc[c].process (sat[c].process (pre, d, bias));
-        s = (x * gDrive + harm * (s - x * gDrive)) * comp;
+        s = (pre + harm * (s - pre)) * comp;
         s = lp[c].lp (ws[c].process (s, cWarm), lpA);
-        s = tl[c].process (ts[c].process (s, cTS), cTL);
-        return s * gOut;
+        return tl[c].process (ts[c].process (s, cTS), cTL);
     }
     Saturator sat[2]; DcBlock dc[2]; Biquad ws[2], ts[2], tl[2]; OnePole lp[2];
     Coef cWarm, cTS, cTL;
-    double fs = 48000, gDrive = 1, comp = 1, d = 1, bias = 0, harm = 0.5, lpA = 0.5, gOut = 1;
+    double fs = 48000, gDrive = 1, comp = 1, d = 1, bias = 0, harm = 0.5, lpA = 0.5, gOut = 1, aLoud = 0, eIn = 0, eOut = 0;
 };
 } // namespace mk

@@ -73,6 +73,39 @@ inline Coef highShelfS (double fs, double f, double dB, double S)
   return norm (A * ((A + 1) + (A - 1) * cw + tsa), -2 * A * ((A - 1) + (A + 1) * cw), A * ((A + 1) + (A - 1) * cw - tsa),
                (A + 1) - (A - 1) * cw + tsa, 2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - tsa); }
 
+// ---- "matched" designs: the digital magnitude follows the analogue prototype up to Nyquist, so bells and air shelves keep
+// their shape at 44.1/48 kHz instead of being squashed near 20 kHz by the bilinear transform. Poles by impulse invariance,
+// zeros solved so |H|^2 is exact at DC, at Nyquist and at one frequency in between (minimum phase).
+template <class Mag2> inline Coef matched (double fs, double fp, double Qp, double fMatch, Mag2 mag2)
+{
+    const double wp = 2 * kPi * fp / fs, q = 1.0 / (2.0 * Qp), e = std::exp (-q * wp);
+    const double a1 = q <= 1.0 ? -2.0 * e * std::cos (std::sqrt (1.0 - q * q) * wp)
+                               : -(std::exp ((std::sqrt (q * q - 1.0) - q) * wp) + std::exp ((-std::sqrt (q * q - 1.0) - q) * wp));
+    const double a2 = e * e;
+    const double A0 = (1 + a1 + a2) * (1 + a1 + a2), A1 = (1 - a1 + a2) * (1 - a1 + a2), A2 = -4.0 * a2;
+    const double fm = std::min (fMatch, 0.38 * fs), wm = 2 * kPi * fm / fs, sn = std::sin (0.5 * wm), p1 = sn * sn, p0 = 1.0 - p1, p2 = 4.0 * p0 * p1;
+    const double B0 = A0 * mag2 (0.0), B1 = A1 * mag2 (0.5 * fs);
+    const double B2 = ((A0 * p0 + A1 * p1 + A2 * p2) * mag2 (fm) - B0 * p0 - B1 * p1) / p2;
+    const double r0 = std::sqrt (B0), r1 = std::sqrt (B1), W = 0.5 * (r0 + r1);
+    Coef c; c.b0 = 0.5 * (W + std::sqrt (std::max (0.0, W * W + B2))); c.b1 = 0.5 * (r0 - r1); c.b2 = -B2 / (4.0 * c.b0); c.a1 = a1; c.a2 = a2;
+    return c;
+}
+inline Coef peakM (double fs, double f, double Q, double dB)
+{
+    const double A = std::pow (10.0, dB / 40.0);
+    return matched (fs, f, A * Q, f, [=] (double x) { const double u = x / f, d = (1 - u * u) * (1 - u * u); return (d + u * u * A * A / (Q * Q)) / (d + u * u / (A * A * Q * Q)); });
+}
+inline Coef highShelfM (double fs, double f, double dB, double Q)
+{
+    const double A = std::pow (10.0, dB / 40.0), sA = std::sqrt (A);
+    return matched (fs, f * sA, Q, f, [=] (double x) { const double u = x / f, u2 = u * u, m = A * u2 / (Q * Q); const double n = (1 - A * u2) * (1 - A * u2) + m, d = (A - u2) * (A - u2) + m; return A * A * n / d; });
+}
+inline Coef lowShelfM (double fs, double f, double dB, double Q)
+{
+    const double A = std::pow (10.0, dB / 40.0), sA = std::sqrt (A);
+    return matched (fs, f / sA, Q, f, [=] (double x) { const double u = x / f, u2 = u * u, m = A * u2 / (Q * Q); const double n = (A - u2) * (A - u2) + m, d = (1 - A * u2) * (1 - A * u2) + m; return A * A * n / d; });
+}
+
 // magnitude response in dB of a biquad at frequency f (for the GUI curve and tests)
 inline double magDb (const Coef& c, double fs, double f)
 {
@@ -91,12 +124,12 @@ struct OnePole
     static double coefHz (double fc, double fs) { return std::exp (-2.0 * kPi * std::min (fc, 0.45 * fs) / fs); }
 };
 
-struct Ramp // linear per-sample ramp towards a target set once per control tick
+struct Ramp // linear per-sample ramp: reaches the target after n samples and then holds it exactly
 {
-    double cur = 0, inc = 0;
-    void snap (double v) { cur = v; inc = 0; }
-    void setTarget (double t, int n) { inc = (t - cur) / (double) n; }
-    inline double next() { cur += inc; return cur; }
+    double cur = 0, inc = 0, tgt = 0; int left = 0;
+    void snap (double v) { cur = tgt = v; inc = 0; left = 0; }
+    void setTarget (double t, int n) { if (t == tgt) return; tgt = t; left = std::max (1, n); inc = (t - cur) / (double) left; }
+    inline double next() { if (left > 0) { if (--left == 0) cur = tgt; else cur += inc; } return cur; }
 };
 
 // Smooth a value towards a target once per control tick (tau in ms)
@@ -109,34 +142,37 @@ struct TickSmoother
 };
 
 // ------------------------------------------------------------------ nonlinearities
-// First-order antiderivative anti-aliased tanh: reduces aliasing without oversampling or lookahead.
+// tanh split as x + (tanh(x) - x). Only the nonlinear remainder goes through first-order antiderivative anti-aliasing.
+// Anti-aliasing the whole tanh would average neighbouring samples of the *clean* signal too, which costs 3 dB at fs/4 per
+// stage and darkens the voice as stages pile up; done this way the linear part is untouched (flat to Nyquist, zero delay).
 struct AdaaTanh
 {
-    double x1 = 0;
-    static inline double logcosh (double x)
-    { const double ax = std::fabs (x); return ax > 20.0 ? ax - 0.6931471805599453 : std::log (std::cosh (ax)); }
+    double x1 = 0, F1 = 0;
+    static inline double F (double x) // antiderivative of tanh(x) - x
+    { const double ax = std::fabs (x); return ax + std::log1p (std::exp (-2.0 * ax)) - 0.6931471805599453 - 0.5 * x * x; }
     inline double process (double x)
     {
-        const double dx = x - x1; double y;
-        if (std::fabs (dx) < 1.0e-5) y = std::tanh (0.5 * (x + x1));
-        else y = (logcosh (x) - logcosh (x1)) / dx;
-        x1 = x;
-        return y;
+        const double dx = x - x1, Fx = F (x); double y;
+        if (std::fabs (dx) < 1.0e-4) { const double m = 0.5 * (x + x1); y = std::tanh (m) - m; }
+        else y = (Fx - F1) / dx;
+        x1 = x; F1 = Fx;
+        return x + y;
     }
-    void reset() { x1 = 0; }
+    void prime (double x) { x1 = x; F1 = F (x); }
 };
 
 // Asymmetric (even-harmonic capable), small-signal-normalised saturator. drive >= 1, bias 0..0.5
 struct Saturator
 {
-    AdaaTanh t; bool primed = false;
+    AdaaTanh t; bool primed = false; double lastBias = -1, lastDrive = -1, tb = 0, norm = 1;
     double process (double x, double drive, double bias)
     {
-        if (! primed) { t.x1 = bias; primed = true; } // start from the silent operating point: no turn-on blip
-        const double tb = std::tanh (bias), norm = 1.0 / (drive * (1.0 - tb * tb));
+        if (! primed) { t.prime (bias); primed = true; } // start from the silent operating point: no turn-on blip
+        if (bias != lastBias || drive != lastDrive)
+        { lastBias = bias; lastDrive = drive; tb = std::tanh (bias); norm = 1.0 / (drive * (1.0 - tb * tb)); }
         return (t.process (drive * x + bias) - tb) * norm;
     }
-    void reset() { t.reset(); primed = false; }
+    void reset() { primed = false; }
 };
 
 struct DcBlock
@@ -159,11 +195,40 @@ struct DelayLine
     void reset() { std::fill (buf.begin(), buf.end(), 0.0); }
     inline void push (double x) { w = (w + 1) & mask; buf[(size_t) w] = x; }
     inline double tap (int d) const { return buf[(size_t) ((w - d) & mask)]; }
+    inline double readH (double d) const // 4-point Hermite interpolation, d >= 2: keeps the top end of modulated lines
+    {
+        const int i = (int) d; const double f = d - i;
+        const double a = tap (i - 1), b = tap (i), c = tap (i + 1), e = tap (i + 2);
+        const double c1 = 0.5 * (c - a), c2 = a - 2.5 * b + 2.0 * c - 0.5 * e, c3 = 0.5 * (e - a) + 1.5 * (b - c);
+        return ((c3 * f + c2) * f + c1) * f + b;
+    }
     inline double read (double d) const // linear interpolation, d in samples (>= 1 recommended)
     {
         const int i = (int) d; const double f = d - i;
         return buf[(size_t) ((w - i) & mask)] * (1.0 - f) + buf[(size_t) ((w - i - 1) & mask)] * f;
     }
+};
+
+// 8-point windowed-sinc fractional reader (needs 4 samples of "future": delay >= 4). At an integer delay it is an exact copy.
+struct SincTable
+{
+    static constexpr int kPhases = 512, kTaps = 8;
+    double h[(kPhases + 1) * kTaps];
+    SincTable()
+    {
+        for (int p = 0; p <= kPhases; ++p)
+        {
+            const double f = (double) p / kPhases; double sum = 0;
+            for (int k = 0; k < kTaps; ++k)
+            {
+                const double x = (double) (k - 3) - f, px = kPi * x, sinc = std::fabs (x) < 1.0e-9 ? 1.0 : std::sin (px) / px;
+                const double w = std::fabs (x) >= 4.0 ? 0.0 : 0.5 + 0.5 * std::cos (kPi * x / 4.0);
+                h[p * kTaps + k] = sinc * w; sum += h[p * kTaps + k];
+            }
+            for (int k = 0; k < kTaps; ++k) h[p * kTaps + k] /= sum;
+        }
+    }
+    static const SincTable& get() { static const SincTable t; return t; }
 };
 
 inline int choiceCount (const char* s) { int n = 1; for (; *s; ++s) if (*s == '|') ++n; return n; }

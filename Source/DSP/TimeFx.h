@@ -1,93 +1,98 @@
 // MAKETEO - time based parallel effects: FDN reverb (4 algorithms x 4 colour modes), stereo delay, vocal doubler.
 #pragma once
-#include "Common.h"
+#include "Pitch.h"
 #include "../Params.h"
 
 namespace mk
 {
-// ================================================================== REVERB: 8-line feedback delay network
+// ================================================================== REVERB: 8-line feedback network with an all-pass inside every line
 class Reverb
 {
 public:
     void prepare (double sr)
     {
         fs = sr;
-        for (auto& l : line) l.prepare ((int) (0.45 * fs));
-        pd[0].prepare ((int) (0.3 * fs)); pd[1].prepare ((int) (0.3 * fs));
-        static const double apMs[4] = { 4.7, 7.3, 11.1, 16.7 };
+        for (int i = 0; i < 8; ++i) { line[i].prepare ((int) (0.45 * fs)); lap[i].prepare ((int) (0.09 * fs)); }
+        for (auto& p : pd) p.prepare ((int) (0.3 * fs));
+        static const double apMs[4] = { 3.1, 5.3, 8.7, 13.9 };
         for (int c = 0; c < 2; ++c) for (int i = 0; i < 4; ++i) { ap[c][i].dl.prepare ((int) (0.03 * fs)); ap[c][i].len = std::max (2, (int) (apMs[i] * (c ? 1.13 : 1.0) * fs / 1000.0)); }
         for (int i = 0; i < 8; ++i) phase[i] = i * 0.125;
-        reset();
+        algoNow = -1; reset();
     }
     void reset()
     {
         for (auto& l : line) l.reset();
+        for (auto& l : lap) l.reset();
         for (int c = 0; c < 2; ++c) { pd[c].reset(); for (auto& a : ap[c]) a.dl.reset(); hp[c].reset(); lp[c].reset(); sh[c].reset(); sl[c].reset(); }
         for (auto& d : damp) d.z = 0;
+        for (auto& d : low) d.z = 0;
+        duck = 0;
     }
     void update (const double* P)
     {
         static const double sets[4][8] = {
-            { 11.3, 13.7, 17.1, 19.9, 23.3, 27.7, 31.1, 37.9 },      // Room
-            { 23.1, 29.3, 37.7, 43.1, 53.3, 61.7, 71.3, 79.1 },      // Plate
-            { 43.7, 53.1, 67.3, 79.9, 97.1, 113.3, 131.9, 149.3 },   // Hall
-            { 17.9, 25.3, 33.1, 47.9, 59.3, 71.9, 83.3, 101.1 } };   // Chamber
+            { 13.3, 15.7, 19.1, 21.9, 24.7, 28.3, 31.9, 36.7 },      // Room
+            { 29.3, 33.7, 38.9, 44.3, 49.1, 55.7, 61.3, 67.9 },      // Plate
+            { 53.1, 61.3, 71.9, 83.3, 94.7, 107.9, 121.3, 137.1 },   // Hall
+            { 21.1, 26.3, 34.7, 41.9, 52.3, 63.1, 74.9, 86.3 } };    // Chamber
         const int algo = (int) clampd (P[RVB_ALGO], 0, 3), cmode = (int) clampd (P[RVB_CMODE], 0, 3);
         const double size = P[RVB_SIZE], rt60 = P[RVB_DECAY];
-        modDepth = P[RVB_MOD] * 0.002 * fs * (cmode == 3 ? 1.6 : 1.0);
+        modDepth = P[RVB_MOD] * 0.0011 * fs * (cmode == 3 ? 1.8 : 1.0) * (algo == 0 ? 0.5 : 1.0);
+        if (algo != algoNow) { algoNow = algo; duck = 1.0; } // a new set of delay lengths is faded in from silence, never pitch-swept
         for (int i = 0; i < 8; ++i)
         {
             len[i] = clampd (sets[algo][i] * size * fs / 1000.0, 8.0, 0.4 * fs);
-            gain[i] = std::min (0.9995, std::pow (10.0, -3.0 * len[i] / (fs * rt60)));
+            lapLen[i] = std::max (8, (int) (0.23 * len[i]) | 1);
+            gain[i] = std::min (0.9995, std::pow (10.0, -3.0 * (len[i] + lapLen[i]) / (fs * rt60)));
         }
-        double fcDamp = 20000.0 * std::pow (0.02, P[RVB_DAMP]);
-        fcDamp *= cmode == 1 ? 0.5 : cmode == 2 ? 1.6 : cmode == 3 ? 0.55 : 1.0;
-        dampA = OnePole::coefHz (fcDamp, fs);
-        preS = std::max (1.0, P[RVB_PRE] * fs / 1000.0);
-        width = P[RVB_WIDTH]; out = dbToLin (P[RVB_OUT]);
+        double fcDamp = 18000.0 * std::pow (0.06, P[RVB_DAMP]);
+        fcDamp *= cmode == 1 ? 0.55 : cmode == 2 ? 1.7 : cmode == 3 ? 0.65 : 1.0;
+        dampA = OnePole::coefHz (fcDamp, fs); lowA = OnePole::coefHz (180.0, fs); lowK = cmode == 1 ? 0.0 : algo == 1 ? 0.10 : 0.05; // keeps mud from building up
+        preS = std::max (2.0, P[RVB_PRE] * fs / 1000.0);
+        width = P[RVB_WIDTH]; out = dbToLin (P[RVB_OUT]) * outNorm (algo, rt60);
         const double col = P[RVB_COLOR];
-        cHP = filt::highpass (fs, P[RVB_LC], 0.7071); cLP = filt::lowpass (fs, P[RVB_HC], 0.7071);
-        cSH = filt::highShelfQ (fs, 2000.0, 6.0 * col, 0.5); cSL = filt::lowShelfQ (fs, 2000.0, -4.0 * col, 0.5);
-        apG = algo == 1 ? 0.7 : algo == 0 ? 0.5 : 0.6;
+        cHP = filt::highpass (fs, P[RVB_LC], 0.7071); cLP = filt::lowpass (fs, cmode == 3 ? std::min (9000.0, P[RVB_HC]) : P[RVB_HC], 0.7071);
+        cSH = filt::highShelfM (fs, 2000.0, 6.0 * col, 0.5); cSL = filt::lowShelfM (fs, 2000.0, -4.0 * col, 0.5);
+        apG = algo == 1 ? 0.7 : algo == 0 ? 0.55 : 0.62;
     }
     inline void process (double inL, double inR, double& oL, double& oR)
     {
+        preNow += (preS - preNow) * 0.0004;
         pd[0].push (inL); pd[1].push (inR);
-        double x[2] = { pd[0].read (preS), pd[1].read (preS) };
+        double x[2] = { pd[0].readH (std::max (2.0, preNow)), pd[1].readH (std::max (2.0, preNow)) };
         for (int c = 0; c < 2; ++c)
             for (auto& a : ap[c])
-            {
-                const double d = a.dl.tap (a.len), w = x[c] + apG * d;
-                a.dl.push (w); x[c] = -apG * w + d;
-            }
-        double v[8], sum = 0.0;
+            { const double d = a.dl.tap (a.len - 1), w = x[c] + apG * d; a.dl.push (w); x[c] = d - apG * w; }
+        double v[8];
         for (int i = 0; i < 8; ++i)
         {
             phase[i] += rates[i] / fs; if (phase[i] >= 1.0) phase[i] -= 1.0;
-            const double dly = clampd (len[i] + modDepth * std::sin (2.0 * kPi * phase[i]), 2.0, 0.44 * fs);
-            v[i] = damp[i].lp (line[i].read (dly), dampA);
-            sum += v[i];
+            const double tri = 4.0 * std::fabs (phase[i] - 0.5) - 1.0, lfo = tri * (1.5 - 0.5 * tri * tri); // smooth, sine-like
+            lenSm[i] += (len[i] - lenSm[i]) * 0.0004;
+            double y = line[i].readH (clampd (lenSm[i] + modDepth * lfo, 3.0, 0.44 * fs));
+            y = damp[i].lp (y, dampA); y -= lowK * low[i].lp (y, lowA);
+            const double d = lap[i].tap (lapLen[i] - 1), w = y + 0.5 * d; lap[i].push (w); v[i] = d - 0.5 * w;
         }
-        const double k = sum * 0.25; // Householder reflection: I - (2/N) * ones
-        double a = 0.0, b = 0.0;
-        for (int i = 0; i < 8; ++i)
-        {
-            line[i].push ((v[i] - k) * gain[i] + 0.35 * x[i & 1]);
-            const double s = (i & 2) ? -v[i] : v[i];
-            if (i & 1) b += s; else a += s;
-        }
-        a *= 0.5; b *= 0.5;
+        double a = v[0] - v[2] + v[4] - v[6], b = v[1] - v[3] + v[5] - v[7];
+        for (int h = 1; h < 8; h <<= 1) // fast Hadamard mixing: energy-preserving, every line feeds every other
+            for (int i = 0; i < 8; i += h << 1) for (int k = i; k < i + h; ++k) { const double p = v[k], q = v[k + h]; v[k] = p + q; v[k + h] = p - q; }
+        for (int i = 0; i < 8; ++i) line[i].push (v[i] * 0.3535533905932738 * gain[i] + 0.35 * ((i & 4) ? -x[i & 1] : x[i & 1]));
+        duck -= 1.0 / (0.12 * fs); if (duck < 0) duck = 0;
+        const double fd = 1.0 - std::min (1.0, duck * 1.5);
         const double m = 0.5 * (a + b), s = 0.5 * (a - b) * width;
         double yl = m + s, yr = m - s;
         yl = lp[0].process (hp[0].process (yl, cHP), cLP); yr = lp[1].process (hp[1].process (yr, cHP), cLP);
         yl = sl[0].process (sh[0].process (yl, cSH), cSL); yr = sl[1].process (sh[1].process (yr, cSH), cSL);
-        oL = yl * out; oR = yr * out;
+        oL = yl * out * fd; oR = yr * out * fd;
     }
+    void snap() { for (int i = 0; i < 8; ++i) lenSm[i] = len[i]; preNow = preS; duck = 0; }
 private:
+    static double outNorm (int algo, double rt) { static const double k[4] = { 0.62, 0.86, 1.18, 0.92 }; return k[algo] / std::sqrt (0.25 + 0.42 * rt); } // longer tails do not get louder
     struct AP { DelayLine dl; int len = 2; };
-    DelayLine line[8], pd[2]; AP ap[2][4]; OnePole damp[8]; Biquad hp[2], lp[2], sh[2], sl[2]; Coef cHP, cLP, cSH, cSL;
-    double fs = 48000, len[8] = {}, gain[8] = {}, phase[8] = {}, dampA = 0.5, modDepth = 0, preS = 100, width = 1, out = 1, apG = 0.6;
-    const double rates[8] = { 0.13, 0.17, 0.23, 0.31, 0.37, 0.43, 0.51, 0.59 };
+    DelayLine line[8], lap[8], pd[2]; AP ap[2][4]; OnePole damp[8], low[8]; Biquad hp[2], lp[2], sh[2], sl[2]; Coef cHP, cLP, cSH, cSL;
+    double fs = 48000, len[8] = {}, lenSm[8] = {}, gain[8] = {}, phase[8] = {}, dampA = 0.5, lowA = 0.9, lowK = 0, modDepth = 0, preS = 100, preNow = 100, width = 1, out = 1, apG = 0.6, duck = 0;
+    int lapLen[8] = { 8, 8, 8, 8, 8, 8, 8, 8 }, algoNow = -1;
+    const double rates[8] = { 0.31, 0.43, 0.53, 0.67, 0.79, 0.89, 1.03, 1.13 };
 };
 
 // ================================================================== DELAY
@@ -112,21 +117,22 @@ public:
         if (P[DLY_SYNC] > 0.5) ms = 60000.0 / bpm * fac[(int) clampd (P[DLY_DIV], 0, 7)];
         targetS = clampd (ms * fs / 1000.0, 2.0, 2.0 * fs);
         if (timeSm < 0) timeSm = targetS;
-        timeSm += (targetS - timeSm) * (1.0 - std::exp (-(double) kControlRate / (0.12 * fs))); // tape-like glide, no clicks
+        glide = 1.0 - std::exp (-1.0 / (0.12 * fs)); // tape-like glide, no clicks
         fb = P[DLY_FB]; pp = P[DLY_PP] > 0.5; analog = P[DLY_ANALOG] > 0.5; lofi = P[DLY_LOFI];
         const double lpHz = analog ? std::min (P[DLY_LP], 4500.0) : P[DLY_LP];
         cHP = filt::highpass (fs, P[DLY_HP], 0.7071); cLP = filt::lowpass (fs, lpHz, 0.7071);
-        modDepth = P[DLY_MOD] * 0.004 * fs + (analog ? 0.0006 * fs : 0.0);
+        modDepth = P[DLY_MOD] * 0.0025 * fs + (analog ? 0.0003 * fs : 0.0);
         width = P[DLY_WIDTH]; out = dbToLin (P[DLY_OUT]);
         lofiK = 1 + (int) std::lround (lofi * 7.0);
-        bits = 12.0 - 6.0 * lofi; // 12 -> 6 bits
+        q = std::pow (2.0, 11.0 - 6.0 * lofi); // 12 -> 6 bits
     }
     inline void process (double inL, double inR, double& oL, double& oR)
     {
+        timeSm += (targetS - timeSm) * glide;
         phase += (analog ? 0.45 : 0.6) / fs; if (phase >= 1.0) phase -= 1.0;
         const double lfo = std::sin (2.0 * kPi * phase);
-        const double dL = clampd (timeSm + modDepth * lfo, 2.0, 2.2 * fs), dR = clampd (timeSm - modDepth * lfo, 2.0, 2.2 * fs);
-        double tL = dl[0].read (dL), tR = dl[1].read (dR);
+        const double dL = clampd (timeSm + modDepth * lfo, 3.0, 2.2 * fs), dR = clampd (timeSm - modDepth * lfo, 3.0, 2.2 * fs);
+        double tL = dl[0].readH (dL), tR = dl[1].readH (dR);
         double fL = tL, fR = tR;
         for (int c = 0; c < 2; ++c) { double& f = c ? fR : fL; f = lp[c].process (hp[c].process (f, cHP), cLP); }
         if (analog) { fL = sat[0].process (fL, 1.6, 0.0); fR = sat[1].process (fR, 1.6, 0.0); }
@@ -141,53 +147,47 @@ public:
 private:
     inline double crush (int c, double x) // sample-rate and bit-depth reduction inside the feedback loop
     {
-        if ((cnt[c]++ % lofiK) == 0) { const double q = std::pow (2.0, bits - 1.0); hold[c] = std::round (x * q) / q; }
+        if ((cnt[c]++ % lofiK) == 0) { hold[c] = std::round (x * q) / q; }
         return hold[c];
     }
     DelayLine dl[2]; Biquad hp[2], lp[2], ahp[2], alp[2]; Saturator sat[2]; Coef cHP, cLP;
-    double fs = 48000, bpm = 120, targetS = 1000, timeSm = -1, fb = 0.3, lofi = 0, bits = 12, modDepth = 0, width = 1, out = 1, phase = 0, hold[2] = {};
+    double fs = 48000, bpm = 120, targetS = 1000, timeSm = -1, fb = 0.3, lofi = 0, q = 2048, glide = 0.001, modDepth = 0, width = 1, out = 1, phase = 0, hold[2] = {};
     int lofiK = 1; int64_t cnt[2] = { 0, 0 }; bool pp = true, analog = true;
 };
 
 // ================================================================== DOUBLER (wet only, original stays untouched in the centre)
+// Two detuned takes built with the same period-synchronous shifter as the tuner: they slip by whole cycles of the sung note,
+// so there is none of the warble of fixed-window pitch shifters.
 class Doubler
 {
 public:
-    void prepare (double sr)
-    {
-        fs = sr; W = 0.016 * fs; dl.prepare ((int) (0.13 * fs)); reset();
-    }
-    void reset() { dl.reset(); ph[0] = 0.0; ph[1] = 0.37; lfoP[0] = 0.0; lfoP[1] = 0.5; }
+    void prepare (double sr) { fs = sr; for (auto& v : vo) v.prepare (fs, 0.11); hp[0].reset(); hp[1].reset(); cHP = filt::highpass (fs, 140.0, 0.7071); reset(); }
+    void reset() { for (auto& v : vo) v.reset(); hp[0].reset(); hp[1].reset(); lfo[0] = 0.0; lfo[1] = 0.5; lfo[2] = 0.2; lfo[3] = 0.8; }
     void update (const double* P)
     {
         for (int v = 0; v < 2; ++v)
-        {
-            const double det = P[v ? DBL_DETR : DBL_DETL], ms = P[v ? DBL_DLYR : DBL_DLYL];
-            dph[v] = (1.0 - std::pow (2.0, det / 1200.0)) / W;
-            base[v] = std::max (2.0, ms * fs / 1000.0 - 0.5 * W);
-        }
-        modDepth = P[DBL_MOD] * 0.0015 * fs; spread = P[DBL_SPREAD]; width = P[DBL_WIDTH]; out = dbToLin (P[DBL_OUT]);
+        { ratio[v] = std::pow (2.0, P[v ? DBL_DETR : DBL_DETL] / 1200.0); base[v] = std::max (0.0021 * fs, P[v ? DBL_DLYR : DBL_DLYL] * fs / 1000.0); }
+        depth = P[DBL_MOD] * 0.0009 * fs; spread = P[DBL_SPREAD]; width = P[DBL_WIDTH]; out = dbToLin (P[DBL_OUT]);
     }
-    inline void process (double inL, double inR, double& oL, double& oR)
+    inline void process (double inL, double inR, double period, bool voiced, double& oL, double& oR)
     {
-        dl.push (0.5 * (inL + inR));
-        double vo[2];
+        static const double rate[4] = { 0.31, 0.43, 1.7, 2.1 };
+        double y[2]; const double x = 0.5 * (inL + inR);
+        for (int i = 0; i < 4; ++i) { lfo[i] += rate[i] / fs; if (lfo[i] >= 1.0) lfo[i] -= 1.0; }
         for (int v = 0; v < 2; ++v)
         {
-            lfoP[v] += (v ? 0.47 : 0.35) / fs; if (lfoP[v] >= 1.0) lfoP[v] -= 1.0;
-            ph[v] += dph[v]; ph[v] -= std::floor (ph[v]);
-            const double md = modDepth * std::sin (2.0 * kPi * lfoP[v]);
-            const double p2 = ph[v] + 0.5 - std::floor (ph[v] + 0.5);
-            const double s1 = std::sin (kPi * ph[v]), s2 = std::sin (kPi * p2);
-            vo[v] = dl.read (clampd (base[v] + md + ph[v] * W, 2.0, 0.125 * fs)) * s1 * s1
-                  + dl.read (clampd (base[v] + md + p2 * W, 2.0, 0.125 * fs)) * s2 * s2;
+            baseSm[v] += (base[v] - baseSm[v]) * 0.0003;
+            const double wob = depth * (0.75 * std::sin (2 * kPi * lfo[v]) + 0.25 * std::sin (2 * kPi * lfo[v + 2]));
+            vo[v].push (&x); vo[v].process (ratio[v], clampd (period, 0.0009 * fs, 0.02 * fs), std::max (baseSm[v], depth + 5.0), voiced, &y[v], wob);
+            y[v] = hp[v].process (y[v], cHP); // the doubles carry no low end: the centre stays solid and mono-compatible
         }
-        const double a = 0.5 + 0.5 * spread, b = 0.5 - 0.5 * spread;
-        const double l = vo[0] * a + vo[1] * b, r = vo[1] * a + vo[0] * b;
+        const double a = 0.5 + 0.5 * spread, b = 0.5 - 0.5 * spread, l = y[0] * a + y[1] * b, r = y[1] * a + y[0] * b;
         const double m = 0.5 * (l + r), s = 0.5 * (l - r) * width;
         oL = (m + s) * out; oR = (m - s) * out;
     }
+    void snap() { baseSm[0] = base[0]; baseSm[1] = base[1]; }
 private:
-    DelayLine dl; double fs = 48000, W = 768, dph[2] = {}, base[2] = { 100, 100 }, ph[2] = {}, lfoP[2] = {}, modDepth = 0, spread = 1, width = 1, out = 1;
+    PeriodShifter<1> vo[2]; Biquad hp[2]; Coef cHP;
+    double fs = 48000, ratio[2] = { 1, 1 }, base[2] = { 800, 1100 }, baseSm[2] = { 800, 1100 }, lfo[4] = {}, depth = 0, spread = 1, width = 1, out = 1;
 };
 } // namespace mk

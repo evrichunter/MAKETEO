@@ -16,34 +16,77 @@ inline double gainReduction (double levelDb, double thr, double ratio, double kn
     return slope * over;
 }
 
+// ================================================================== INPUT GATE (downward expander, never fully closes)
+// Everything after it adds 15-25 dB of gain to quiet material, so room noise and headphone spill are lowered first.
+class InputGate
+{
+public:
+    double grDb = 0.0;
+    void prepare (double sr) { fs = sr; cHP = filt::highpass (fs, 120.0, 0.7071); aDet = msToCoef (8.0, fs); aOpen = msToCoef (0.7, fs); aClose = msToCoef (90.0, fs); reset(); }
+    void reset() { hp.reset(); env = 0; hold = 0; open = false; g = 1; grDb = 0; }
+    void update (const double* P) { on = dbToLin (P[GATE_THR]); off = on * 0.5; }
+    inline void process (double& l, double& r)
+    {
+        const double a = std::fabs (hp.process (0.5 * (l + r), cHP));
+        env = a > env ? a : a + (env - a) * aDet;
+        if (env > on) { open = true; hold = (int) (0.14 * fs); }
+        else if (env < off && open && --hold <= 0) open = false;
+        const double t = open ? 1.0 : 0.063; // -24 dB floor
+        g = t + (g - t) * (t > g ? aOpen : aClose); l *= g; r *= g; grDb = -linToDb (g);
+    }
+private:
+    Biquad hp; Coef cHP; double fs = 48000, aDet = 0, aOpen = 0, aClose = 0, env = 0, on = 0.002, off = 0.001, g = 1; int hold = 0; bool open = false;
+};
+
+// ================================================================== OUTPUT SAFETY (instant peak control, no look-ahead)
+// Identity below -3 dBFS. Above it a fast gain rider and a smooth knee keep the sum of all chains under 0 dBFS.
+class OutputSafety
+{
+public:
+    void prepare (double sr) { aRel = msToCoef (60.0, sr); aAtt = msToCoef (0.15, sr); reset(); }
+    void reset() { g = 1; }
+    inline void process (double& l, double& r)
+    {
+        const double pk = std::max (std::fabs (l), std::fabs (r)), t = pk > kT ? kT / pk : 1.0;
+        g = t + (g - t) * (t < g ? aAtt : aRel); l = knee (l * g); r = knee (r * g);
+    }
+private:
+    static constexpr double kT = 0.708, kC = 0.98;
+    static inline double knee (double x) { const double a = std::fabs (x); if (a <= kT) return x; const double y = kT + (kC - kT) * std::tanh ((a - kT) / (kC - kT)); return x < 0 ? -y : y; }
+    double g = 1, aRel = 0, aAtt = 0;
+};
+
 // ================================================================== VOCAL RIDER
 class VocalRider
 {
 public:
     double gainDb = 0.0; // read by the GUI
-    void prepare (double sr) { fs = sr; aRise = msToCoef (10, fs); aFall = msToCoef (120, fs); reset(); }
-    void reset() { ms = 0; gainDb = 0; }
+    void prepare (double sr) { fs = sr; cHP = filt::highpass (fs, 110.0, 0.7071); aRise = msToCoef (15, fs); aFall = msToCoef (160, fs); reset(); }
+    void reset() { ms = 0; gainDb = 0; hp.reset(); }
     void update (const double* P)
     {
-        target = P[RD_TARGET]; sens = P[RD_SENS]; range = P[RD_RANGE]; man = P[RD_MAN];
+        target = P[RD_TARGET]; range = P[RD_RANGE]; man = P[RD_MAN]; gate = target - (8.0 + 30.0 * P[RD_SENS]);
         up = std::min (P[RD_UP], range); down = std::min (P[RD_DOWN], range);
-        aUp = msToCoef (P[RD_SPEED] * 2.0, fs);   // riding up is slower (no noise pumping)
-        aDown = msToCoef (P[RD_SPEED] * 0.5, fs); // riding down is faster (catch peaks)
+        aUp = msToCoef (P[RD_SPEED] * 1.5, fs);   // riding up is slower (no noise pumping)
+        aDown = msToCoef (P[RD_SPEED] * 0.6, fs); // riding down is faster (catch loud words)
     }
     inline void process (double& l, double& r)
     {
-        const double p = std::max (l * l, r * r);
-        ms = p > ms ? p + (ms - p) * aRise : p + (ms - p) * aFall;
+        const double x = hp.process (0.5 * (l + r), cHP), p = x * x; // plosives and rumble do not move the fader
+        ms = p + (ms - p) * (p > ms ? aRise : aFall);
         const double lvl = 10.0 * std::log10 (ms + 1.0e-12);
-        const double gate = target - (8.0 + 40.0 * sens); // below this the rider holds (never lifts noise)
-        const double desired = lvl > gate ? clampd (target - lvl, -down, up) : gainDb;
-        const double a = desired > gainDb ? aUp : aDown;
-        gainDb = desired + (gainDb - desired) * a;
+        if (lvl > gate) // below this the fader stays where it is: breaths and room are never lifted
+        {
+            const double err = target - lvl, soft = err > 1.0 ? err - 1.0 : err < -1.0 ? err + 1.0 : 0.0; // +-1 dB of freedom
+            const double desired = clampd (soft, -down, up);
+            gainDb = desired + (gainDb - desired) * (desired > gainDb ? aUp : aDown);
+        }
         const double g = std::exp ((gainDb + man) * 0.11512925464970229);
         l *= g; r *= g;
     }
 private:
-    double fs = 48000, ms = 0, aRise = 0, aFall = 0, aUp = 0, aDown = 0, target = -18, sens = 0.5, range = 9, man = 0, up = 6, down = 6;
+    Biquad hp; Coef cHP;
+    double fs = 48000, ms = 0, aRise = 0, aFall = 0, aUp = 0, aDown = 0, target = -18, gate = -41, range = 9, man = 0, up = 6, down = 6;
 };
 
 // ================================================================== DE-ESSER (dynamic split-band, linked stereo)
@@ -104,8 +147,8 @@ public:
         gIn = dbToLin (P[FET_IN]); gOut = dbToLin (P[FET_OUT]);
         static const double ratios[4] = { 4, 8, 12, 20 };
         ratio = ratios[(int) clampd (P[FET_RATIO], 0, 3)];
-        aAtt = msToCoef (0.02 * std::pow (40.0, P[FET_ATT]), fs);   // 20 us .. 800 us
-        aRel = msToCoef (50.0 * std::pow (22.0, P[FET_REL]), fs);   // 50 .. 1100 ms
+        aAtt = msToCoef (0.8 * std::pow (40.0, -P[FET_ATT]), fs);   // knob 1..7 = 800 us .. 20 us (7 is fastest, like the hardware)
+        aRel = msToCoef (1100.0 * std::pow (22.0, -P[FET_REL]), fs); // knob 1..7 = 1100 ms .. 50 ms
         color = P[FET_COLOR];
     }
     inline void process (double& l, double& r)

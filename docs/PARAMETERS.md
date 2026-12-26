@@ -1,30 +1,34 @@
-# MAKETEO parameter reference
+# MAKETEO: referencia de parámetros
 
-All 209 parameters are host-automatable. Percent parameters are stored 0..1 and shown 0..100 %.
+Generado con `mk_dsp_test --docs`. Los 213 parámetros se pueden automatizar desde el DAW. Los porcentajes se guardan como 0..1.
 
-## I/O
+## Entrada / Salida
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `in_trim` | Input | -24 .. 24 | 0 | dB |
 | `out_trim` | Output | -24 .. 24 | 0 | dB |
+| `in_mode` | Input Channel | Stereo, Left, Right, Sum | Stereo |  |
+| `gate_on` | Gate | off / on | off |  |
+| `gate_thr` | Gate Threshold | -80 .. -20 | -52 | dB |
+| `out_safe` | Output Safety | off / on | on |  |
 
 ## Autotune Pro
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
-| `at_byp` | Bypass | off / on | on |  |
-| `at_key` | Key | C|C#|D|D#|E|F|F#|G|G#|A|A#|B | C |  |
-| `at_scale` | Scale | Chromatic|Major|Minor|Custom | Major |  |
-| `at_mode` | Mode | Natural|Hard Tune | Natural |  |
-| `at_retune` | Retune Speed | 0 .. 400 | 30 | ms |
+| `at_byp` | Bypass | off / on | off |  |
+| `at_key` | Key | C, C#, D, D#, E, F, F#, G, G#, A, A#, B | C |  |
+| `at_scale` | Scale | Chromatic, Major, Minor, Custom | Chromatic |  |
+| `at_mode` | Mode | Natural, Hard Tune | Natural |  |
+| `at_retune` | Retune Speed | 0 .. 400 | 25 | ms |
 | `at_human` | Humanize | 0 .. 1 | 0.3 | % |
-| `at_flex` | Flex Tune | 0 .. 1 | 0.2 | % |
+| `at_flex` | Flex Tune | 0 .. 1 | 0 | % |
 | `at_vib` | Natural Vibrato | 0 .. 1 | 0.7 | % |
-| `at_fcorr` | Formant Correction | off / on | on |  |
+| `at_fcorr` | Formant Correction | off / on | off |  |
 | `at_fshift` | Formant Shift | -12 .. 12 | 0 | st |
 | `at_trans` | Transpose | -12 .. 12 | 0 | st |
-| `at_input` | Input Type | Soprano|Alto / Tenor|Low Male | Alto / Tenor |  |
+| `at_input` | Input Type | Soprano, Alto / Tenor, Low Male, Auto | Auto |  |
 | `at_n0` | Custom C | off / on | on |  |
 | `at_n1` | Custom C# | off / on | off |  |
 | `at_n2` | Custom D | off / on | on |  |
@@ -40,7 +44,7 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Vocal Rider
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `rd_byp` | Bypass | off / on | off |  |
 | `rd_target` | Target Level | -36 .. -6 | -18 | dB |
@@ -53,7 +57,7 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Hollywood Preamp
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `hw_byp` | Bypass | off / on | off |  |
 | `hw_in` | Input | -12 .. 12 | 0 | dB |
@@ -63,9 +67,9 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## U47 Microphone
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
-| `u47_byp` | Bypass | off / on | on |  |
+| `u47_byp` | Bypass | off / on | off |  |
 | `u47_prox` | Proximity | 0 .. 1 | 0.3 | % |
 | `u47_body` | Body | 0 .. 1 | 0.3 | % |
 | `u47_pres` | Presence | 0 .. 1 | 0.3 | % |
@@ -74,62 +78,62 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Revival
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
-| `rv_byp` | Bypass | off / on | on |  |
+| `rv_byp` | Bypass | off / on | off |  |
 | `rv_shim` | Shimmer | 0 .. 1 | 0.3 | % |
 | `rv_thick` | Thickness | 0 .. 1 | 0.3 | % |
 | `rv_amt` | Intensity | 0 .. 1 | 0.7 | % |
 
-## Parametric EQ (8 band)
+## Parametric EQ (8 bandas)
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `eq_byp` | Bypass | off / on | off |  |
 | `eq1_on` | Band 1 On | off / on | on |  |
-| `eq1_type` | Band 1 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | High Pass |  |
+| `eq1_type` | Band 1 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | High Pass |  |
 | `eq1_freq` | Band 1 Freq | 20 .. 20000 (log) | 80 | Hz |
 | `eq1_gain` | Band 1 Gain | -24 .. 24 | 0 | dB |
 | `eq1_q` | Band 1 Q | 0.1 .. 18 (log) | 0.71 |  |
 | `eq2_on` | Band 2 On | off / on | on |  |
-| `eq2_type` | Band 2 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | Low Shelf |  |
+| `eq2_type` | Band 2 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | Low Shelf |  |
 | `eq2_freq` | Band 2 Freq | 20 .. 20000 (log) | 200 | Hz |
 | `eq2_gain` | Band 2 Gain | -24 .. 24 | 0 | dB |
 | `eq2_q` | Band 2 Q | 0.1 .. 18 (log) | 1 |  |
 | `eq3_on` | Band 3 On | off / on | on |  |
-| `eq3_type` | Band 3 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | Bell |  |
+| `eq3_type` | Band 3 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | Bell |  |
 | `eq3_freq` | Band 3 Freq | 20 .. 20000 (log) | 450 | Hz |
 | `eq3_gain` | Band 3 Gain | -24 .. 24 | 0 | dB |
 | `eq3_q` | Band 3 Q | 0.1 .. 18 (log) | 1 |  |
 | `eq4_on` | Band 4 On | off / on | on |  |
-| `eq4_type` | Band 4 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | Bell |  |
+| `eq4_type` | Band 4 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | Bell |  |
 | `eq4_freq` | Band 4 Freq | 20 .. 20000 (log) | 1000 | Hz |
 | `eq4_gain` | Band 4 Gain | -24 .. 24 | 0 | dB |
 | `eq4_q` | Band 4 Q | 0.1 .. 18 (log) | 1 |  |
 | `eq5_on` | Band 5 On | off / on | on |  |
-| `eq5_type` | Band 5 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | Bell |  |
+| `eq5_type` | Band 5 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | Bell |  |
 | `eq5_freq` | Band 5 Freq | 20 .. 20000 (log) | 3000 | Hz |
 | `eq5_gain` | Band 5 Gain | -24 .. 24 | 0 | dB |
 | `eq5_q` | Band 5 Q | 0.1 .. 18 (log) | 1 |  |
 | `eq6_on` | Band 6 On | off / on | on |  |
-| `eq6_type` | Band 6 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | Bell |  |
+| `eq6_type` | Band 6 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | Bell |  |
 | `eq6_freq` | Band 6 Freq | 20 .. 20000 (log) | 6000 | Hz |
 | `eq6_gain` | Band 6 Gain | -24 .. 24 | 0 | dB |
 | `eq6_q` | Band 6 Q | 0.1 .. 18 (log) | 1 |  |
 | `eq7_on` | Band 7 On | off / on | on |  |
-| `eq7_type` | Band 7 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | High Shelf |  |
+| `eq7_type` | Band 7 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | High Shelf |  |
 | `eq7_freq` | Band 7 Freq | 20 .. 20000 (log) | 10000 | Hz |
 | `eq7_gain` | Band 7 Gain | -24 .. 24 | 0 | dB |
 | `eq7_q` | Band 7 Q | 0.1 .. 18 (log) | 1 |  |
 | `eq8_on` | Band 8 On | off / on | off |  |
-| `eq8_type` | Band 8 Type | Bell|Low Shelf|High Shelf|High Pass|Low Pass|Notch | Low Pass |  |
+| `eq8_type` | Band 8 Type | Bell, Low Shelf, High Shelf, High Pass, Low Pass, Notch | Low Pass |  |
 | `eq8_freq` | Band 8 Freq | 20 .. 20000 (log) | 18000 | Hz |
 | `eq8_gain` | Band 8 Gain | -24 .. 24 | 0 | dB |
 | `eq8_q` | Band 8 Q | 0.1 .. 18 (log) | 0.71 |  |
 
 ## De-Esser High
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `dh_byp` | Bypass | off / on | off |  |
 | `dh_freq` | Frequency | 3000 .. 12000 (log) | 7000 | Hz |
@@ -142,9 +146,9 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## De-Esser Low
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
-| `dl_byp` | Bypass | off / on | on |  |
+| `dl_byp` | Bypass | off / on | off |  |
 | `dl_freq` | Frequency | 1500 .. 7000 (log) | 3800 | Hz |
 | `dl_thr` | Threshold | -60 .. 0 | -32 | dB |
 | `dl_range` | Range | 0 .. 12 | 5 | dB |
@@ -155,29 +159,29 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## 1176 Rev A
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `fet_byp` | Bypass | off / on | off |  |
 | `fet_in` | Input | 0 .. 36 | 6 | dB |
 | `fet_out` | Output | -24 .. 12 | 0 | dB |
-| `fet_att` | Attack | 0 .. 1 | 0.3 |  |
-| `fet_rel` | Release | 0 .. 1 | 0.5 |  |
-| `fet_ratio` | Ratio | 4:1|8:1|12:1|20:1 | 4:1 |  |
+| `fet_att` | Attack | 0 .. 1 | 0.35 |  |
+| `fet_rel` | Release | 0 .. 1 | 0.8 |  |
+| `fet_ratio` | Ratio | 4:1, 8:1, 12:1, 20:1 | 4:1 |  |
 | `fet_color` | Analog Color | 0 .. 1 | 0.3 | % |
 
 ## LA-2A
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `la_byp` | Bypass | off / on | off |  |
 | `la_pr` | Peak Reduction | 0 .. 1 | 0.35 | % |
 | `la_gain` | Gain | 0 .. 30 | 6 | dB |
-| `la_mode` | Mode | Compress|Limit | Compress |  |
+| `la_mode` | Mode | Compress, Limit | Compress |  |
 | `la_color` | Analog Color | 0 .. 1 | 0.3 | % |
 
 ## SSL 4000 J EQ
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `ssl_byp` | Bypass | off / on | off |  |
 | `ssl_hf_freq` | HF Freq | 1500 .. 16000 (log) | 8000 | Hz |
@@ -199,7 +203,7 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Maag EQ4
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `mg_byp` | Bypass | off / on | off |  |
 | `mg_sub` | Sub | 0 .. 10 | 0 | dB |
@@ -209,17 +213,17 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 | `mg_2k5` | 2.5 kHz | -10 .. 10 | 0 | dB |
 | `mg_5k` | 5 kHz | -10 .. 10 | 0 | dB |
 | `mg_air` | Air Band | 0 .. 10 | 0 | dB |
-| `mg_airf` | Air Freq | 2.5 kHz|5 kHz|10 kHz|20 kHz|40 kHz | 10 kHz |  |
+| `mg_airf` | Air Freq | 2.5 kHz, 5 kHz, 10 kHz, 20 kHz, 40 kHz | 10 kHz |  |
 | `mg_out` | Output | -12 .. 12 | 0 | dB |
 
 ## Reverb
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `rvb_on` | On | off / on | off |  |
 | `rvb_mix` | Mix | 0 .. 1 | 0.25 | % |
-| `rvb_algo` | Algorithm | Room|Plate|Hall|Chamber | Plate |  |
-| `rvb_cmode` | Color Mode | Neutral|Dark|Bright|Vintage | Neutral |  |
+| `rvb_algo` | Algorithm | Room, Plate, Hall, Chamber | Plate |  |
+| `rvb_cmode` | Color Mode | Neutral, Dark, Bright, Vintage | Neutral |  |
 | `rvb_decay` | Decay | 0.2 .. 10 (log) | 1.8 | s |
 | `rvb_pre` | Pre-Delay | 0 .. 250 | 20 | ms |
 | `rvb_size` | Size | 0.5 .. 2 (log) | 1 | x |
@@ -233,13 +237,13 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Delay
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `dly_on` | On | off / on | off |  |
 | `dly_mix` | Mix | 0 .. 1 | 0.25 | % |
 | `dly_time` | Time | 1 .. 2000 (log) | 375 | ms |
 | `dly_sync` | BPM Sync | off / on | on |  |
-| `dly_div` | Division | 1/2|1/4|1/4D|1/4T|1/8|1/8D|1/8T|1/16 | 1/8 |  |
+| `dly_div` | Division | 1/2, 1/4, 1/4D, 1/4T, 1/8, 1/8D, 1/8T, 1/16 | 1/8 |  |
 | `dly_fb` | Feedback | 0 .. 0.95 | 0.35 | % |
 | `dly_pp` | Ping Pong | off / on | on |  |
 | `dly_analog` | Analog | off / on | on |  |
@@ -252,7 +256,7 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## New York Compression
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `ny_on` | On | off / on | off |  |
 | `ny_mix` | Mix | 0 .. 1 | 0.25 | % |
@@ -267,7 +271,7 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Brightness Engine
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `br_on` | On | off / on | off |  |
 | `br_mix` | Mix | 0 .. 1 | 0.25 | % |
@@ -280,7 +284,7 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Doubler
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `dbl_on` | On | off / on | off |  |
 | `dbl_mix` | Mix | 0 .. 1 | 0.25 | % |
@@ -295,7 +299,7 @@ All 209 parameters are host-automatable. Percent parameters are stored 0..1 and 
 
 ## Tube Saturation
 
-| ID | Name | Range | Default | Unit |
+| ID | Nombre | Rango | Defecto | Unidad |
 |---|---|---|---|---|
 | `tb_on` | On | off / on | off |  |
 | `tb_mix` | Mix | 0 .. 1 | 0.25 | % |

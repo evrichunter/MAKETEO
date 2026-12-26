@@ -1,22 +1,42 @@
 name: Build VST3 (Windows x64)
 on: [push, workflow_dispatch]
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -B build -A x64
-      - name: DSP validation (headless, MSVC build)
+        run: cmake -B build -A x64 -DMK_PLUGIN_TEST=ON
+      - name: Build everything
+        run: cmake --build build --config Release --target Maketeo_VST3 mk_dsp_test mk_plugin_test --parallel
+      - name: DSP tests
+        run: ctest --test-dir build -C Release -j 4 --output-on-failure
+      - name: Plugin tests (state, presets, buffers, interface)
         run: |
-          cmake --build build --config Release --target mk_dsp_test
-          if ($LASTEXITCODE -ne 0) { Write-Host "BUILD of mk_dsp_test FAILED"; exit $LASTEXITCODE }
-          ./build/Release/mk_dsp_test.exe
-          if ($LASTEXITCODE -ne 0) { Write-Host "mk_dsp_test exited with $LASTEXITCODE (see [CHECK FAILED] lines above)"; exit $LASTEXITCODE }
-      - name: Build VST3
-        run: cmake --build build --config Release --target Maketeo_VST3 --parallel
+          $exe = Get-ChildItem build -Recurse -Filter mk_plugin_test.exe | Select-Object -First 1
+          & $exe.FullName shots | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate the VST3 as a host would (pluginval)
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $vst = Get-ChildItem build/Maketeo_artefacts/Release/VST3 -Filter *.vst3 | Select-Object -First 1
+          & ./pluginval/pluginval.exe --strictness-level 8 --validate-in-process --timeout-ms 300000 --validate $vst.FullName | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
           name: MAKETEO-VST3-Windows-x64
           path: build/Maketeo_artefacts/Release/VST3/
+          if-no-files-found: error
+      - name: Upload interface snapshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interface-snapshots
+          path: shots/
+          if-no-files-found: ignore

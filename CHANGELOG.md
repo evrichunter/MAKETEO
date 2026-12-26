@@ -1,10 +1,23 @@
 # Changelog
 
-## v1.1
-- UI: complete redesign (modern minimal, Evric Hunter palette, three pages VOCAL / FX / ADVANCED, large sliders, real meters, Spanish descriptions). Replaces the hardware-style editor.
-- Autotune: latency bound derived from the grain geometry (-9 to -11 %), read guard, YIN detector 40 % cheaper; algorithm and quality unchanged (A/B tests in `Tests/dsp_test.cpp`, frozen v1 copy in `Tests/AutotuneBaseline.h`).
-- Unchanged: all 209 parameters, IDs, ranges, defaults, APVTS, state, presets, routing and every other DSP module.
+## 2.0.0
 
-## Files modified
-Source/PluginEditor.h, Source/PluginEditor.cpp, Source/DSP/Autotune.h, Tests/dsp_test.cpp, README.md.
-New: Tests/AutotuneBaseline.h (test-only), CHANGELOG.md.
+Reescritura del motor de sonido y de la interfaz. Los proyectos y presets de 1.x cargan (mismos IDs), pero suenan distinto.
+
+**Corregido**
+- **Latencia del Autotune: de 27 ms (15 a 39 según la voz) a 0 samples reportados.** Motor nuevo, ver README.
+- **Voz apagada.** El anti-alias de las saturaciones filtraba también la señal limpia: el preset DEFAULT perdía 5,7 dB en 10 kHz y 14 dB en 15 kHz. Ahora es plano.
+- Las perillas Attack y Release del 1176 estaban al revés de lo que mostraban.
+- Tube y Brightness sumaban una copia de la voz y subían el volumen. Ahora mezclan por crossfade a igual volumen.
+- Los presets cambiaban el tono de la canción. Ahora tono, escala, tipo de voz y nivel de micrófono no se tocan.
+- El Autotune venía apagado y en Do mayor. Ahora viene encendido en cromático.
+- El workflow fallaba en Windows (desborde de pila en los tests) y no generaba el plugin.
+
+**Nuevo**
+- Calibrar Mic, canal de entrada (para micrófonos que salen de un solo lado), Gate y Safety de salida.
+- EQ que respeta la curva analógica hasta 20 kHz, reverb más densa, doubler que sigue la nota.
+- Interfaz en una sola pantalla: cabecera, nueve módulos con panel de detalle y seis paralelos.
+- Un coeficiente solo se recalcula si su perilla se mueve.
+
+## 1.1
+- Interfaz de tres páginas, latencia del Autotune reducida entre 9 y 11 %.
