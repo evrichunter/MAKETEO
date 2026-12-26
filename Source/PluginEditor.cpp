@@ -272,7 +272,7 @@ struct MaketeoEditor::Canvas : juce::Component
     void load (int i) { const int n = proc.factoryPresetNames().size(); if (i < n) proc.loadFactoryPreset (i); else { const auto f = proc.userPresetFiles(); if (i - n < f.size()) proc.loadUserPreset (f[i - n]); } }
     void presetMenu()
     {
-        constexpr int kSave = 100000; juce::PopupMenu m; const auto cur = proc.currentPresetName(); int id = 1; for (auto& n : proc.factoryPresetNames()) m.addItem (id++, n, true, n == cur);
+        static constexpr int kSave = 100000; juce::PopupMenu m; const auto cur = proc.currentPresetName(); int id = 1; for (auto& n : proc.factoryPresetNames()) m.addItem (id++, n, true, n == cur);
         const auto f = proc.userPresetFiles(); if (! f.isEmpty()) { m.addSeparator(); m.addSectionHeader ("MIS PRESETS"); for (auto& x : f) m.addItem (id++, x.getFileNameWithoutExtension(), true, x.getFileNameWithoutExtension() == cur); } m.addSeparator(); m.addItem (kSave, "Guardar como...");
         juce::Component::SafePointer<Canvas> s (this); m.setLookAndFeel (&getLookAndFeel()); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&preset).withMinimumWidth (288).withParentComponent (&ed), [s] (int r) { if (! s || r == 0) return; if (r == kSave) s->saveDialog(); else s->load (r - 1); });
     }
